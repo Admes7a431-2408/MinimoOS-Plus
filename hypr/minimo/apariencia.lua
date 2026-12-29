@@ -47,6 +47,14 @@ hl.config({
 		mouse_move_enables_dpms = true,
 		key_press_enables_dpms = true,
 	},
+	debug = {
+		-- Permite escalas exactas en paneles 1366x768 (1366 = 2*683 primo) para 1080p virtual
+		disable_scale_checks = true,
+	},
+	xwayland = {
+		-- Evita que Hyprland reescale y emborrone ventanas XWayland (ej. LM Studio) con scale < 1
+		force_zero_scaling = true,
+	},
 })
 
 -- Animaciones cortas con la curva por defecto.

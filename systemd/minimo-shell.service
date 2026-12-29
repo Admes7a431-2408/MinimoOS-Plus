@@ -11,7 +11,10 @@ Requisite=graphical-session.target
 ExecCondition=/bin/sh -c 'test -S "$${XDG_RUNTIME_DIR}/hypr/$${HYPRLAND_INSTANCE_SIGNATURE}/.socket.sock"'
 # El driver NVIDIA (explicit sync) consume muchos descriptores: margen amplio.
 LimitNOFILE=65536
+ExecStartPre=-/usr/bin/pkill -u %U -fx '(/usr/bin/)?qs -p %h/Proyectos/minimo-os/minimo-shell'
 ExecStart=/usr/bin/qs -p %h/Proyectos/minimo-os/minimo-shell
+KillMode=control-group
+TimeoutStopSec=5
 Restart=on-failure
 RestartSec=2
 

@@ -450,6 +450,10 @@ if [ -e "$GCONF" ] && ! { [ -L "$GCONF" ] && [ "$(readlink -f "$GCONF")" = "$(re
     ok "Respaldo: $GCONF.bak-$TS"
 fi
 link "$REPO/terminal/ghostty/config" "$GCONF"
+GTHEME="$HOME/.config/ghostty/theme.conf"
+if [ ! -e "$GTHEME" ] && [ ! -L "$GTHEME" ]; then
+    link "$REPO/terminal/ghostty/claro.conf" "$GTHEME"
+fi
 # Fragmento idempotente para bash y zsh (sólo en shells interactivas de primer nivel)
 add_hello() {
     local rc=$1 parent=$2
