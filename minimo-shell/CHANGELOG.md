@@ -4,6 +4,15 @@ Cada versión se divide en **Nuevas funciones**, **Correcciones** y **Optimizaci
 Ajustes › Actualizaciones muestra este archivo (y CHANGELOG.en.md en inglés). Al publicar una versión: renombrar
 «Próxima versión» con el número y la fecha, subir `minimo-shell/VERSION` y crear la etiqueta `V.x.y.z` (p. ej. `V.0.1.0`, `V.0.4.3`).
 
+## V.0.3.0 — 2026-12-29
+
+### Nuevas funciones
+- **Widgets adaptativos y editor visual de escritorio** estilo One UI: cuadrícula discreta solo en modo edición, arrastrar y soltar con ajuste a celda (*snap*), redimensionamiento por bordes y esquina con validación de superposición, barra superior flotante (*Añadir widget*, *Bloquear/Desbloquear*, *Restablecer*, *Cancelar*, *Guardar*) y soporte por monitor.
+- **`ClockWidget` responsivo:** composiciones adaptativas según el formato de celda (`1×1`, `2×1`, `1×2`, `2×2`, `4×1`, `4×2`, `6×4`) con `SystemClock`.
+- **Nuevo `CalendarWidget` responsivo:** tarjeta de calendario mensual/compacto según formato (`1×1`, `2×2`, `4×2`, `4×4`, `6×4`) reutilizando `Common/calendar.js`, con opción *Semana empieza en lunes*.
+- **Persistencia `schemaVersion: 2` por monitor** en `widgets.json` con migración automática desde v1 (`layouts` aislados por monitor sin perder distribuciones al desconectar una pantalla) y comandos IPC (`edit`, `done`, `cancel`, `lock`, `unlock`).
+- **Ajustes › Widgets** actualizado: accesos a *Editar escritorio* y *Bloquear distribución*, insignia de tamaño actual y formatos admitidos en lugar de zonas fijas, controles reales para **Reloj** y **Calendario**, y 6 categorías *Próximamente*.
+
 ## V.0.2.0 — 2026-12-29
 
 ### Nuevas funciones

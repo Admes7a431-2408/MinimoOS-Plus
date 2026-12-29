@@ -2,25 +2,21 @@
 // Copyright (c) 2026 byAdmes — MinimoOS+
 pragma ComponentBehavior: Bound
 import QtQuick
+import Quickshell.Hyprland
 import "../Common"
 
-// Ajustes › Widgets: activación global y catálogo de widgets de escritorio.
-// Los widgets con status "implemented" muestran controles reales vinculados a
-// WidgetsState; los "planned" se muestran con insignia "Próximamente" sin controles falsos.
+// Ajustes › Widgets: activación global, acceso al editor visual de escritorio
+// y catálogo de widgets con formatos adaptativos. Los widgets "implemented"
+// (Reloj y Calendario) muestran controles reales vinculados a WidgetsState;
+// los "planned" muestran únicamente la insignia "Próximamente".
 Item {
     id: root
     property bool shown: false
     implicitHeight: col.implicitHeight + Theme.space8
 
-    function zoneLabel(z) {
-        switch (z) {
-        case "top-left": return I18n.tr("Sup. izq.")
-        case "top-right": return I18n.tr("Sup. der.")
-        case "bottom-left": return I18n.tr("Inf. izq.")
-        case "bottom-right": return I18n.tr("Inf. der.")
-        case "center-dock": return I18n.tr("Centro")
-        default: return z
-        }
+    function formatsText(list) {
+        if (!list || !list.length) return ""
+        return list.map(f => String(f).replace("x", "×")).join(", ")
     }
 
     component Card: Rectangle {
@@ -76,16 +72,90 @@ Item {
         SectionTitle { text: I18n.tr("General") }
         Rectangle {
             width: col.width
-            height: globalRow.implicitHeight
+            height: generalCol.implicitHeight
             radius: Theme.radiusSection
             color: Theme.surface
-            SwitchRow {
-                id: globalRow
+            Column {
+                id: generalCol
                 width: parent.width
-                text: I18n.tr("Activar widgets de escritorio")
-                detail: I18n.tr("Muestra u oculta todos los widgets activos en el escritorio.")
-                checked: WidgetsState.globalEnabled
-                onToggled: v => WidgetsState.setGlobalEnabled(v)
+
+                SwitchRow {
+                    width: parent.width
+                    text: I18n.tr("Activar widgets de escritorio")
+                    detail: I18n.tr("Muestra u oculta todos los widgets activos en el escritorio.")
+                    checked: WidgetsState.globalEnabled
+                    onToggled: v => WidgetsState.setGlobalEnabled(v)
+                }
+
+                Rectangle {
+                    x: Theme.padSection
+                    width: parent.width - Theme.padSection * 2
+                    height: 1
+                    color: Theme.track
+                }
+
+                SwitchRow {
+                    width: parent.width
+                    text: I18n.tr("Bloquear distribución")
+                    detail: I18n.tr("Evita mover o redimensionar widgets accidentalmente en el editor.")
+                    checked: WidgetsState.layoutLocked
+                    onToggled: v => WidgetsState.setLayoutLocked(v)
+                }
+
+                Rectangle {
+                    x: Theme.padSection
+                    width: parent.width - Theme.padSection * 2
+                    height: 1
+                    color: Theme.track
+                }
+
+                Item {
+                    width: parent.width
+                    height: editBar.implicitHeight + 24
+                    Row {
+                        id: editBar
+                        x: Theme.padSection
+                        width: parent.width - Theme.padSection * 2
+                        anchors.verticalCenter: parent.verticalCenter
+                        spacing: Theme.space3
+
+                        Column {
+                            width: Math.max(0, editBar.width - editBtn.width - editBar.spacing)
+                            anchors.verticalCenter: parent.verticalCenter
+                            spacing: 2
+                            Text {
+                                width: parent.width
+                                wrapMode: Text.WordWrap
+                                text: I18n.tr("Editor visual de escritorio")
+                                color: Theme.textPrimary
+                                font.family: Theme.font
+                                font.pixelSize: Theme.fontBody
+                            }
+                            Text {
+                                width: parent.width
+                                wrapMode: Text.WordWrap
+                                text: I18n.tr("Arrastrá y redimensioná widgets directamente sobre el escritorio.")
+                                color: Theme.textSecondary
+                                font.family: Theme.font
+                                font.pixelSize: Theme.fontCaption
+                                lineHeight: Theme.lineCaption
+                            }
+                        }
+
+                        PillButton {
+                            id: editBtn
+                            anchors.verticalCenter: parent.verticalCenter
+                            primary: true
+                            icon: "desktops"
+                            text: I18n.tr("Editar escritorio")
+                            onClicked: {
+                                const mon = Hyprland.focusedMonitor ? Hyprland.focusedMonitor.name : "primary"
+                                WidgetsState.enterEditMode(mon)
+                                SettingsState.hide()
+                            }
+                        }
+                    }
+                }
             }
         }
 
@@ -97,10 +167,16 @@ Item {
                 required property var modelData
                 readonly property bool implemented: modelData.status === "implemented"
                 readonly property var widgetCfg: {
-                    const _rev = WidgetsState.widgets
+                    const _rev = WidgetsState.revision
                     return WidgetsState.getWidget(wCard.modelData.id)
                 }
                 readonly property var opts: (widgetCfg && widgetCfg.options) ? widgetCfg.options : ({})
+                readonly property int curCols: (widgetCfg && widgetCfg.cols) ? widgetCfg.cols : (modelData.defaultSpan ? modelData.defaultSpan.cols : 2)
+                readonly property int curRows: (widgetCfg && widgetCfg.rows) ? widgetCfg.rows : (modelData.defaultSpan ? modelData.defaultSpan.rows : 1)
+                readonly property bool shownNow: {
+                    const _rev = WidgetsState.revision
+                    return WidgetsState.isWidgetShown(wCard.modelData.id)
+                }
 
                 // Encabezado con icono, nombre, descripción y estado.
                 Item {
@@ -179,6 +255,35 @@ Item {
 
                     Rectangle { width: parent.width; height: 1; color: Theme.track }
 
+                    // Resumen de tamaño actual y formatos admitidos (sin selector de zona fija).
+                    Row {
+                        width: parent.width
+                        spacing: Theme.space2
+                        Rectangle {
+                            height: 24
+                            width: sizePillText.implicitWidth + Theme.space4
+                            radius: 12
+                            color: Theme.field
+                            Text {
+                                id: sizePillText
+                                anchors.centerIn: parent
+                                text: wCard.curCols + "×" + wCard.curRows + " · " + (wCard.shownNow ? I18n.tr("En escritorio") : I18n.tr("Oculto"))
+                                color: Theme.textPrimary
+                                font.family: Theme.font
+                                font.pixelSize: Theme.fontTiny
+                                font.weight: Font.DemiBold
+                            }
+                        }
+                        Text {
+                            visible: (wCard.modelData.formats || []).length > 0
+                            anchors.verticalCenter: parent.verticalCenter
+                            text: I18n.tr("Formatos: %1", root.formatsText(wCard.modelData.formats))
+                            color: Theme.textSecondary
+                            font.family: Theme.font
+                            font.pixelSize: Theme.fontTiny
+                        }
+                    }
+
                     OptionRow {
                         label: I18n.tr("Activado")
                         checked: !!(wCard.widgetCfg && wCard.widgetCfg.enabled)
@@ -190,53 +295,6 @@ Item {
                         checked: !!(wCard.widgetCfg && wCard.widgetCfg.visible)
                         controlEnabled: !!(WidgetsState.globalEnabled && wCard.widgetCfg && wCard.widgetCfg.enabled)
                         onToggled: v => WidgetsState.setWidgetVisible(wCard.modelData.id, v)
-                    }
-
-                    // Selector de zona.
-                    Column {
-                        width: parent.width
-                        spacing: Theme.space2
-                        topPadding: Theme.space1
-                        Text {
-                            text: I18n.tr("Posición")
-                            color: Theme.textSecondary
-                            font.family: Theme.font
-                            font.pixelSize: Theme.fontCaption
-                            font.weight: Font.DemiBold
-                        }
-                        Flow {
-                            width: parent.width
-                            spacing: Theme.space2
-                            Repeater {
-                                model: WidgetsState.zones
-                                delegate: Rectangle {
-                                    id: zPill
-                                    required property string modelData
-                                    readonly property bool active: wCard.widgetCfg && wCard.widgetCfg.zone === zPill.modelData
-                                    height: 30
-                                    width: zLabel.implicitWidth + Theme.space5
-                                    radius: 15
-                                    color: zPill.active ? Theme.fill : (zMouse.containsMouse ? Theme.hover : Theme.field)
-                                    Behavior on color { ColorAnimation { duration: Theme.durMicro } }
-                                    Text {
-                                        id: zLabel
-                                        anchors.centerIn: parent
-                                        text: root.zoneLabel(zPill.modelData)
-                                        color: zPill.active ? Theme.onAccent : Theme.textPrimary
-                                        font.family: Theme.font
-                                        font.pixelSize: Theme.fontCaption
-                                        font.weight: zPill.active ? Font.DemiBold : Font.Normal
-                                    }
-                                    MouseArea {
-                                        id: zMouse
-                                        anchors.fill: parent
-                                        hoverEnabled: true
-                                        cursorShape: Qt.PointingHandCursor
-                                        onClicked: WidgetsState.setWidgetZone(wCard.modelData.id, zPill.modelData)
-                                    }
-                                }
-                            }
-                        }
                     }
 
                     // Opciones específicas del widget Reloj.
@@ -276,6 +334,31 @@ Item {
                         }
                     }
 
+                    // Opciones específicas del widget Calendario.
+                    Column {
+                        visible: wCard.modelData.id === "calendar"
+                        width: parent.width
+                        spacing: Theme.space1
+                        topPadding: Theme.space1
+
+                        Rectangle { width: parent.width; height: 1; color: Theme.track }
+
+                        Text {
+                            topPadding: Theme.space1
+                            text: I18n.tr("Opciones del calendario")
+                            color: Theme.textSecondary
+                            font.family: Theme.font
+                            font.pixelSize: Theme.fontCaption
+                            font.weight: Font.DemiBold
+                        }
+
+                        OptionRow {
+                            label: I18n.tr("Semana empieza en lunes")
+                            checked: wCard.opts.weekStartsMonday !== undefined ? !!wCard.opts.weekStartsMonday : true
+                            onToggled: v => WidgetsState.setWidgetOption("calendar", "weekStartsMonday", v)
+                        }
+                    }
+
                     // Botón Restablecer por widget.
                     Item {
                         width: parent.width
@@ -301,7 +384,7 @@ Item {
                 id: resetAllBtn
                 anchors.left: parent.left
                 anchors.verticalCenter: parent.verticalCenter
-                text: I18n.tr("Restablecer todos")
+                text: I18n.tr("Restablecer escritorio")
                 onClicked: WidgetsState.resetAll()
             }
         }

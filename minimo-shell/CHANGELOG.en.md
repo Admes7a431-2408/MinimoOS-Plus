@@ -4,6 +4,15 @@ Each version is split into **New features**, **Fixes** and **Optimizations**.
 Shown in Settings › Updates. The Spanish file (CHANGELOG.md) is the reference. When publishing a release, update
 `minimo-shell/VERSION` and create a tag matching `V.x.y.z` (e.g. `V.0.1.0`, `V.0.4.3`).
 
+## V.0.3.0 — 2026-12-29
+
+### New features
+- **Adaptive widgets and visual desktop editor** (One UI–style): discreet alignment grid visible only in edit mode, drag-and-drop cell snapping, edge and corner resizing with overlap validation, floating top toolbar (*Add widget*, *Lock/Unlock*, *Reset*, *Cancel*, *Save*), and per-monitor layout support.
+- **Responsive `ClockWidget`:** adapts layout cleanly across grid formats (`1×1`, `2×1`, `1×2`, `2×2`, `4×1`, `4×2`, `6×4`) powered by `SystemClock`.
+- **New responsive `CalendarWidget`:** adapts between compact and full monthly views (`1×1`, `2×2`, `4×2`, `4×4`, `6×4`) reusing `Common/calendar.js`, with a *Week starts on Monday* option.
+- **Per-monitor `schemaVersion: 2` persistence** in `widgets.json` with automatic v1 migration (isolated `layouts` per monitor, preserving disconnected screen layouts) and editor IPC commands (`edit`, `done`, `cancel`, `lock`, `unlock`).
+- **Settings › Widgets** updated with *Edit desktop* and *Lock layout* controls, current span/status pills and supported format lists replacing fixed zone pickers, real controls for **Clock** and **Calendar**, and 6 *Planned* catalog entries.
+
 ## V.0.2.0 — 2026-12-29
 
 ### New features
