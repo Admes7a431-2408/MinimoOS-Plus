@@ -21,7 +21,46 @@ Column {
     property var pending: null          // { name, prev:{mode,scale,pos}, next:{…} }
     property int countdown: 0
     readonly property var scales: [1, 1.25, 1.5, 2]
+    readonly property real virtual1080Base: 768.0 / 1080.0
     readonly property string outputsFile: Quickshell.env("HOME") + "/.config/hypr/minimo/monitores.lua"
+
+    function canVirtual1080(m) {
+        if (!m || m.width !== 1366 || m.height !== 768) return false
+        if (m.availableModes) {
+            for (const md of m.availableModes) if (md.startsWith("1920x1080@")) return false
+        }
+        return true
+    }
+    function isVirtual1080(m) {
+        if (!canVirtual1080(m)) return false
+        for (const s of scales) {
+            if (Math.abs(m.scale - s * virtual1080Base) < 0.025) return true
+        }
+        return m.scale < 0.95
+    }
+    function uiScaleOf(m) {
+        const raw = isVirtual1080(m) ? (m.scale / virtual1080Base) : m.scale
+        for (const s of scales) {
+            if (Math.abs(raw - s) < 0.05) return s
+        }
+        return Number(raw.toFixed(2))
+    }
+    function hwScaleFor(uiScale, virtual1080) {
+        return virtual1080 ? Number((uiScale * virtual1080Base).toFixed(4)) : uiScale
+    }
+    function modesFor(m) {
+        const list = (m.availableModes || []).slice()
+        if (canVirtual1080(m)) list.unshift("1920x1080@" + m.refreshRate.toFixed(2) + "Hz (Virtual)")
+        return list
+    }
+    function currentModeText(m) {
+        if (isVirtual1080(m)) return "1920 × 1080 (Virtual)  ·  " + m.refreshRate.toFixed(2) + " Hz"
+        return m.width + " × " + m.height + "  ·  " + m.refreshRate.toFixed(2) + " Hz"
+    }
+    function headerSummary(m) {
+        const res = isVirtual1080(m) ? "1920×1080 (Virtual)" : (m.width + "×" + m.height)
+        return m.name + " · " + res + " · " + Math.round(m.refreshRate) + " Hz · ×" + uiScaleOf(m)
+    }
 
     function refresh() { query.running = false; query.running = true }
     // Sin refresh al montar: SettingsWindow lo dispara al abrir (menos hyprctl al iniciar).
@@ -115,7 +154,7 @@ Column {
                     Column {
                         anchors.verticalCenter: parent.verticalCenter
                         Text { text: (mcard.m.make && mcard.m.model) ? mcard.m.model : mcard.m.name; color: Theme.textPrimary; font.family: Theme.font; font.pixelSize: Theme.fontBody; font.weight: Font.DemiBold; elide: Text.ElideRight; width: Math.min(implicitWidth, mcol.width - Theme.fieldH - Theme.space3) }
-                        Text { text: mcard.m.name + " · " + mcard.m.width + "×" + mcard.m.height + " · " + Math.round(mcard.m.refreshRate) + " Hz · ×" + mcard.m.scale; color: Theme.textSecondary; font.family: Theme.font; font.pixelSize: Theme.fontCaption; elide: Text.ElideRight; width: Math.min(implicitWidth, mcol.width - Theme.fieldH - Theme.space3) }
+                        Text { text: root.headerSummary(mcard.m); color: Theme.textSecondary; font.family: Theme.font; font.pixelSize: Theme.fontCaption; elide: Text.ElideRight; width: Math.min(implicitWidth, mcol.width - Theme.fieldH - Theme.space3) }
                     }
                 }
 
@@ -125,7 +164,7 @@ Column {
                     width: parent.width; height: Theme.fieldH; radius: Theme.radiusPill; color: Theme.field
                     Text {
                         x: Theme.padSection; anchors.verticalCenter: parent.verticalCenter
-                        text: mcard.m.width + " × " + mcard.m.height + "  ·  " + mcard.m.refreshRate.toFixed(2) + " Hz"
+                        text: root.currentModeText(mcard.m)
                         color: Theme.textPrimary; font.family: Theme.font; font.pixelSize: Theme.fontLabel
                     }
                     Icon { anchors.right: parent.right; anchors.rightMargin: 14; anchors.verticalCenter: parent.verticalCenter; name: "chevron"; size: Theme.iconSm + 2; rotation: mcard.listOpen ? 180 : 0
@@ -139,12 +178,13 @@ Column {
                     ListView {
                         id: modes
                         anchors.fill: parent; anchors.margins: 6
-                        model: mcard.listOpen ? mcard.m.availableModes : []   // sin delegados mientras está cerrada
+                        model: mcard.listOpen ? root.modesFor(mcard.m) : []   // sin delegados mientras está cerrada
                         boundsBehavior: Flickable.StopAtBounds
                         delegate: Rectangle {
                             required property string modelData
-                            readonly property string mode: modelData.replace("Hz", "")
-                            readonly property bool cur: mode === root.modeOf(mcard.m)
+                            readonly property bool isVirtItem: modelData.indexOf("(Virtual)") >= 0
+                            readonly property string mode: modelData.replace(" (Virtual)", "").replace("Hz", "")
+                            readonly property bool cur: isVirtItem ? root.isVirtual1080(mcard.m) : (!root.isVirtual1080(mcard.m) && mode === root.modeOf(mcard.m))
                             width: modes.width; height: Theme.controlH + 2; radius: (Theme.controlH + 2) / 2
                             color: mm.containsMouse ? Theme.hover : "transparent"
                             Text {
@@ -155,7 +195,14 @@ Column {
                             }
                             Icon { visible: parent.cur; anchors.right: parent.right; anchors.rightMargin: 12; anchors.verticalCenter: parent.verticalCenter; name: "check"; size: 16 }
                             MouseArea { id: mm; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
-                                onClicked: { mcard.listOpen = false; root.request(mcard.m, parent.mode, mcard.m.scale) } }
+                                onClicked: {
+                                    mcard.listOpen = false
+                                    if (parent.isVirtItem) {
+                                        root.request(mcard.m, root.modeOf(mcard.m), root.hwScaleFor(root.uiScaleOf(mcard.m), true))
+                                    } else {
+                                        root.request(mcard.m, parent.mode, root.hwScaleFor(root.uiScaleOf(mcard.m), false))
+                                    }
+                                } }
                         }
                     }
                 }
@@ -170,12 +217,12 @@ Column {
                             model: root.scales
                             delegate: Rectangle {
                                 required property real modelData
-                                readonly property bool cur: Math.abs(modelData - mcard.m.scale) < 0.01
+                                readonly property bool cur: Math.abs(modelData - root.uiScaleOf(mcard.m)) < 0.03
                                 width: (parent.width) / root.scales.length; height: parent.height; radius: height / 2
                                 color: cur ? Theme.fill : (sm.containsMouse ? Theme.hover : "transparent")
                                 Text { anchors.centerIn: parent; text: "×" + modelData; color: parent.cur ? Theme.onAccent : Theme.textPrimary; font.family: Theme.font; font.pixelSize: Theme.fontLabel; font.weight: parent.cur ? Font.DemiBold : Font.Normal }
                                 MouseArea { id: sm; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
-                                    onClicked: root.request(mcard.m, root.modeOf(mcard.m), modelData) }
+                                    onClicked: root.request(mcard.m, root.modeOf(mcard.m), root.hwScaleFor(modelData, root.isVirtual1080(mcard.m))) }
                             }
                         }
                     }

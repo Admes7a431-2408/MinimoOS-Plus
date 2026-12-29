@@ -5,7 +5,7 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 
-// Estado del lanzador (Super+B). Desde Hyprland:
+// Estado del lanzador (Super+Espacio). Desde Hyprland:
 //   qs -p ~/Proyectos/minimo-os/minimo-shell ipc call launcher toggle
 Singleton {
     id: root

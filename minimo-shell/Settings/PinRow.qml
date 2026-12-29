@@ -9,6 +9,7 @@ import "../Common"
 Item {
     id: row
     property string icon
+    property string iconSource: ""
     property string text
     property string detail
     property bool pinned
@@ -21,18 +22,35 @@ Item {
     signal toggled(bool v)
     signal moveRequested(int delta)
     signal removeRequested()
+    signal iconClicked()
     implicitHeight: 56
 
     Rectangle {
         id: badge
         x: 16; anchors.verticalCenter: parent.verticalCenter
         width: 32; height: 32; radius: 16
-        color: Theme.field
-        Icon { anchors.centerIn: parent; visible: row.icon !== ""; name: row.icon; size: 16; tone: "dark" }
+        color: row.removable && badgeMouse.containsMouse ? Theme.hover : Theme.field
+        Image {
+            id: customImg
+            anchors.centerIn: parent
+            visible: row.iconSource !== "" && status === Image.Ready
+            source: row.iconSource
+            width: 18; height: 18
+            sourceSize: Qt.size(36, 36)
+            fillMode: Image.PreserveAspectFit
+            smooth: true; mipmap: true
+        }
+        Icon { anchors.centerIn: parent; visible: !customImg.visible && row.icon !== ""; name: row.icon; size: 16; tone: "dark" }
         Text {
-            anchors.centerIn: parent; visible: row.icon === ""
+            anchors.centerIn: parent; visible: !customImg.visible && row.icon === ""
             text: row.text.charAt(0).toUpperCase()
             color: Theme.textPrimary; font.family: Theme.font; font.pixelSize: Theme.fontBody; font.weight: Font.DemiBold
+        }
+        MouseArea {
+            id: badgeMouse
+            anchors.fill: parent; enabled: row.removable; hoverEnabled: row.removable
+            cursorShape: row.removable ? Qt.PointingHandCursor : Qt.ArrowCursor
+            onClicked: row.iconClicked()
         }
     }
     Column {

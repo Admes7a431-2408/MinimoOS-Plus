@@ -6,6 +6,9 @@ import "../Common"
 // Indicador sutil de workspaces: puntos, el activo en negro. Se desvanece a ~1 s.
 Row {
     id: root
+    property string monitorName: ""
+    readonly property var items: Workspaces.listForMonitor(monitorName)
+    readonly property int activeForMon: Workspaces.activeIdForMonitor(monitorName)
     spacing: 4
     property bool showing: false
     opacity: showing ? 1 : 0
@@ -21,10 +24,10 @@ Row {
     Timer { id: hideLater; interval: 1100; onTriggered: root.showing = false }
 
     Repeater {
-        model: Workspaces.list
+        model: root.items
         delegate: Rectangle {
             required property var modelData
-            readonly property bool active: modelData.id === Workspaces.activeId
+            readonly property bool active: modelData.id === root.activeForMon
             anchors.verticalCenter: parent.verticalCenter
             width: active ? 12 : 5; height: 5; radius: 2.5
             color: active ? Theme.textPrimary : Theme.dot

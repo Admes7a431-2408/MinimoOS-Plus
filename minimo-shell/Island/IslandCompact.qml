@@ -11,6 +11,7 @@ Item {
     id: root
     property alias character: chr
     property bool active: true
+    property string monitorName: ""
     // Con una captura recién tomada la isla crece hacia abajo con una vista previa grande
     // (la píldora anima ancho/alto con su Behavior; la fila de arriba queda igual).
     readonly property bool hasShot: shot.ready && root.notif !== null && Recorder.notice === ""
@@ -43,12 +44,36 @@ Item {
             font.features: { "tnum": 1 }
         }
         // Batería (solo si hay una): barrita con el nivel; roja solo en crítica. Al enchufar,
-        // el relleno late unos segundos (animación de carga).
+        // el relleno late unos segundos y aparece un rayo monocromático minimalista mientras carga.
         Row {
             id: batInd
             visible: Laptop.present && !root.notif && Recorder.notice === ""
             anchors.verticalCenter: parent.verticalCenter
             spacing: Theme.space1 + 1
+            // Rayo vectorial minimalista (monocromático, fiel a Minimo OS) visible mientras carga.
+            Canvas {
+                id: chargeBolt
+                visible: Laptop.charging
+                anchors.verticalCenter: parent.verticalCenter
+                width: visible ? 8 : 0; height: 11
+                property color tint: Theme.textPrimary
+                onTintChanged: requestPaint()
+                onVisibleChanged: if (visible) requestPaint()
+                onPaint: {
+                    const c = getContext("2d")
+                    c.reset()
+                    c.fillStyle = String(tint)
+                    c.beginPath()
+                    c.moveTo(5.2, 0.4)
+                    c.lineTo(0.8, 6.0)
+                    c.lineTo(3.8, 6.0)
+                    c.lineTo(2.8, 10.6)
+                    c.lineTo(7.2, 5.0)
+                    c.lineTo(4.2, 5.0)
+                    c.closePath()
+                    c.fill()
+                }
+            }
             Rectangle {
                 anchors.verticalCenter: parent.verticalCenter
                 width: 22; height: 10; radius: 5; color: Theme.track; clip: true
@@ -194,7 +219,7 @@ Item {
             width: 7; height: 7; radius: 3.5
             color: Theme.recording
         }
-        WorkspaceDots { anchors.verticalCenter: parent.verticalCenter }
+        WorkspaceDots { monitorName: root.monitorName; anchors.verticalCenter: parent.verticalCenter }
     }
 
     // Vista previa de la captura: ancho 440 px (alto según la proporción, máx. 300 px).

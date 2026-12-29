@@ -237,5 +237,5 @@ Column {
         }
     }
 
-    PinsEditor { width: parent.width }
+    PinsEditor { width: parent.width; onPickerOpened: root.pickerOpened() }
 }

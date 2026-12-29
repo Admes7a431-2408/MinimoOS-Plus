@@ -17,13 +17,33 @@ Column {
     signal emoji()
     spacing: 18
 
+    // true mientras el menú de la isla está abierto (lo fija IslandMenu): solo entonces se
+    // consulta el estado de los accesos propios (VPN/Tailscale). No se usa `visible`: es false
+    // para el hijo mientras el menú está oculto.
+    property bool active: false
+    property bool _held: false
+    onActiveChanged: {
+        if (active && !_held) { _held = true; QuickItems.acquire() }
+        else if (!active && _held) { _held = false; QuickItems.release() }
+    }
+    Component.onCompleted: if (active && !_held) { _held = true; QuickItems.acquire() }
+    Component.onDestruction: if (_held) { _held = false; QuickItems.release() }
+
     readonly property var sliders: QuickItems.pinnedSliders
     readonly property var buttons: QuickItems.pinnedButtons
+    // Con hasta 6 botones se agrupan en filas de 3 (p. ej. 3 + 2), siempre centradas.
+    readonly property var buttonRows: {
+        const list = root.buttons
+        const n = list.length <= 6 ? 3 : QuickItems.columns
+        const rows = []
+        for (let i = 0; i < list.length; i += n) rows.push(list.slice(i, i + n))
+        return rows
+    }
     readonly property string screenOffScript: Qt.resolvedUrl("../../scripts/pantalla-off.sh").toString().replace("file://", "")
     readonly property string shotScript: Qt.resolvedUrl("../../scripts/screenshot.sh").toString().replace("file://", "")
 
     function activate(id) {
-        if (id === "terminal") { QuickItems.run("ghostty"); root.done() }
+        if (id === "terminal") { QuickItems.launchApp("terminal", "ghostty"); root.done() }
         // Grabar: cierra la isla y arranca a los 0,4 s (para no grabarla abierta).
         else if (id === "record") { if (Recorder.recording) Recorder.stop(); else Recorder.start(400); root.done() }
         else if (id === "capture") { Quickshell.execDetached(["sh", "-c", 'sleep 0.3; exec "$0" area', root.shotScript]); root.done() }
@@ -36,7 +56,11 @@ Column {
         else if (id === "emoji") root.emoji()
         // Navegador / archivos: la isla se cierra solo si se lanzó; si no, aviso en línea.
         else if (id === "browser" || id === "files") Launch.open(id)
-        else { const c = QuickItems.custom(id); if (c) { QuickItems.run(c.cmd); root.done() } }
+        else { const c = QuickItems.custom(id); if (c) {
+            QuickItems.run(c.cmd)
+            // Accesos con estado (statusCmd) son interruptores: la isla se queda abierta.
+            if (c.statusCmd) QuickItems.refreshSoon(); else root.done()
+        } }
     }
 
     // Deslizadores en el orden elegido en Ajustes: volumen antes o después del bloque
@@ -62,23 +86,35 @@ Column {
         }
     }
 
-    Grid {
+    Column {
         anchors.horizontalCenter: parent.horizontalCenter
         visible: root.buttons.length > 0
-        columns: QuickItems.columns
-        rowSpacing: 4
+        spacing: 4
         Repeater {
-            model: root.buttons
-            delegate: MenuButton {
-                id: b
-                required property string modelData
-                readonly property var item: QuickItems.builtins.find(x => x.id === modelData) ?? QuickItems.custom(modelData)
-                readonly property bool rec: modelData === "record" && Recorder.recording
-                icon: rec ? "stop" : (item && item.icon ? item.icon : "")
-                letter: item && !item.icon ? item.label.charAt(0).toUpperCase() : ""
-                label: rec ? I18n.tr("Detener") : modelData === "record" ? I18n.tr("Grabar") : modelData === "screenoff" ? I18n.tr("Monitor off") : (item ? item.label : "")
-                active: rec
-                onActivated: root.activate(b.modelData)
+            model: root.buttonRows
+            delegate: Row {
+                id: rowItem
+                required property var modelData
+                anchors.horizontalCenter: parent.horizontalCenter
+                Repeater {
+                    model: rowItem.modelData
+                    delegate: MenuButton {
+                        id: b
+                        required property string modelData
+                        readonly property var builtin: QuickItems.builtins.find(x => x.id === modelData) ?? null
+                        readonly property var customItem: builtin ? null : QuickItems.custom(modelData)
+                        readonly property var item: builtin ?? customItem
+                        readonly property bool rec: modelData === "record" && Recorder.recording
+                        icon: rec ? "stop" : (builtin && builtin.icon ? builtin.icon : "")
+                        iconSource: !rec && customItem && customItem.iconPath ? ("file://" + customItem.iconPath) : ""
+                        iconSourceOn: !rec && customItem && customItem.iconPathOn ? ("file://" + customItem.iconPathOn) : ""
+                        letter: customItem ? customItem.label.charAt(0).toUpperCase() : ""
+                        label: rec ? I18n.tr("Detener") : modelData === "record" ? I18n.tr("Grabar") : modelData === "screenoff" ? I18n.tr("Monitor off") : (item ? item.label : "")
+                        active: rec
+                        on: !!customItem && QuickItems.isOn(modelData)
+                        onActivated: root.activate(b.modelData)
+                    }
+                }
             }
         }
     }

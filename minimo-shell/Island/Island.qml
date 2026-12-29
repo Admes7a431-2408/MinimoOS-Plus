@@ -19,9 +19,14 @@ PanelWindow {
     // Hacia abajo abre el menú normal (igual que un clic).
     property string panelKind: "status"
     readonly property bool open: expanded || panel
+    // Posición espacial en el carrusel: -1 = status (izq), 0 = menu (centro), +1 = apps (der).
+    readonly property int panelIndex: expanded ? 0 : (panel ? (panelKind === "status" ? -1 : 1) : 0)
     // Mientras se arrastra el puntero puede salir de la zona: sigue contando como encima
     // (si no, el auto-ocultar escondía la isla a mitad del gesto y lo cortaba).
-    readonly property bool hovered: hoverZone.containsMouse || hoverZone.pressed
+    readonly property bool hovered: hoverZone.containsMouse || hoverZone.pressed || bellMa.containsMouse
+    // Burbuja satélite (estilo Dynamic Island): aparece solo si hay notificaciones pendientes,
+    // No molestar activo, o al pasar el mouse por la isla; se absorbe al abrir cualquier panel.
+    readonly property bool bellWanted: shown && !open && Notifs.current === null && (Notifs.unreadCount > 0 || Notifs.dnd || hovered)
     property bool shown: true
     // Ocultamiento inteligente: hay ventanas en el escritorio activo del monitor de ESTA isla.
     // Solo se evalúa con la opción activa; los escritorios especiales (id < 0) no cuentan.
@@ -38,9 +43,39 @@ PanelWindow {
     WlrLayershell.namespace: "minimo-island"
     WlrLayershell.keyboardFocus: open ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
 
-    mask: Region { x: win.open ? 0 : hoverZone.x; y: 0; width: win.open ? win.width : hoverZone.width; height: win.open ? win.height : hoverZone.height }
+    mask: Region {
+        x: win.open ? 0 : hoverZone.x
+        y: 0
+        width: win.open ? win.width : hoverZone.width + (bellPill.visible ? (bellPill.size + bellPill.gap + 8) : 0)
+        height: win.open ? win.height : hoverZone.height
+    }
 
     function collapse() { expanded = false; panel = false }
+
+    function setPanelIndex(idx) {
+        const clamped = Math.max(-1, Math.min(1, idx))
+        if (clamped === 0) {
+            panel = false
+            expanded = true
+        } else {
+            expanded = false
+            panelKind = clamped < 0 ? "status" : "apps"
+            panel = true
+        }
+    }
+
+    // Gesto horizontal con 2 dedos (trackpad): dir > 0 = derecha ("Atrás" / panel izquierdo),
+    // dir < 0 = izquierda (panel derecho).
+    function handleHorizontalSwipe(dir) {
+        if (!open) return
+        if (dir > 0) {
+            if (expanded && menu.page !== "menu") { menu.page = "menu"; return }
+            if (panel && panelKind === "status" && status.page !== "main") { status.page = "main"; return }
+        }
+        if (expanded && menu.page !== "menu") return
+        if (panel && panelKind === "status" && status.page !== "main") return
+        setPanelIndex(panelIndex - dir)
+    }
 
     // Auto-ocultar
     Timer {
@@ -208,6 +243,111 @@ PanelWindow {
     }
 
 
+    // Sombra suave de la burbuja satélite de notificaciones.
+    Rectangle {
+        x: bellPill.x; y: bellPill.y; width: bellPill.width; height: bellPill.height
+        radius: bellPill.radius
+        scale: bellPill.scale
+        color: Theme.card
+        opacity: bellPill.opacity
+        visible: bellPill.visible
+        Behavior on color { ColorAnimation { duration: Theme.durColor } }
+        layer.enabled: true
+        layer.effect: MultiEffect {
+            shadowEnabled: true
+            shadowColor: Theme.shadow
+            shadowBlur: 0.85
+            blurMax: 20
+            shadowVerticalOffset: 6
+            autoPaddingEnabled: true
+        }
+    }
+
+    // Burbuja satélite (campana / luna): nace desde el borde derecho de la píldora principal.
+    // Clic directo → abre el panel de Notificaciones y Apps en segundo plano.
+    Rectangle {
+        id: bellPill
+        readonly property int size: Theme.compactH
+        readonly property int gap: 8
+        x: win.bellWanted ? pill.x + pill.width + gap : pill.x + pill.width - size
+        y: pill.y
+        width: size; height: size; radius: size / 2
+        color: bellMa.containsMouse ? Theme.hover : Theme.card
+        scale: win.bellWanted ? (bellMa.pressed ? 0.92 : 1) : 0.72
+        opacity: win.bellWanted ? 1 : 0
+        visible: opacity > 0.01
+        Behavior on x { NumberAnimation { duration: Theme.durNormal; easing.type: Easing.OutQuint } }
+        Behavior on scale { NumberAnimation { duration: Theme.durNormal; easing.type: Easing.OutBack; easing.overshoot: 0.9 } }
+        Behavior on opacity { NumberAnimation { duration: Theme.durFast + 40 } }
+        Behavior on color { ColorAnimation { duration: Theme.durMicro } }
+
+        // Modo "No molestar": muestra la luna nativa.
+        Icon {
+            visible: Notifs.dnd
+            anchors.centerIn: parent
+            name: "moon"; size: 15; tone: "dark"
+        }
+
+        // Campana vectorial minimalista monocromática.
+        Canvas {
+            id: bellCanvas
+            visible: !Notifs.dnd
+            anchors.centerIn: parent
+            width: 16; height: 16
+            property color tint: (Notifs.unreadCount > 0 || bellMa.containsMouse) ? Theme.textPrimary : Theme.textSecondary
+            onTintChanged: requestPaint()
+            onVisibleChanged: if (visible) requestPaint()
+            onPaint: {
+                const c = getContext("2d")
+                c.reset()
+                c.fillStyle = String(tint)
+                // Cuerpo de la campana
+                c.beginPath()
+                c.moveTo(8, 2.0)
+                c.bezierCurveTo(5.1, 2.0, 3.6, 4.1, 3.6, 6.8)
+                c.lineTo(3.6, 9.6)
+                c.lineTo(2.1, 11.4)
+                c.quadraticCurveTo(1.7, 12.0, 2.4, 12.3)
+                c.lineTo(13.6, 12.3)
+                c.quadraticCurveTo(14.3, 12.0, 13.9, 11.4)
+                c.lineTo(12.4, 9.6)
+                c.lineTo(12.4, 6.8)
+                c.bezierCurveTo(12.4, 4.1, 10.9, 2.0, 8, 2.0)
+                c.closePath()
+                c.fill()
+                // Badajo inferior
+                c.beginPath()
+                c.arc(8, 13.3, 1.45, 0, Math.PI, false)
+                c.closePath()
+                c.fill()
+            }
+        }
+
+        // Puntito indicador sobre la campana cuando hay notificaciones pendientes o fijadas.
+        Rectangle {
+            visible: Notifs.unreadCount > 0
+            x: parent.width - 12; y: 6
+            width: 7; height: 7; radius: 3.5
+            color: Theme.fill
+            border.width: 1.5; border.color: bellPill.color
+        }
+
+        // Puente izquierdo (-10 px) para cruzar el hueco de 8 px sin perder hover.
+        MouseArea {
+            id: bellMa
+            anchors.fill: parent
+            anchors.leftMargin: -10
+            enabled: win.bellWanted
+            hoverEnabled: true
+            cursorShape: Qt.PointingHandCursor
+            onClicked: {
+                win.expanded = false
+                win.panelKind = "apps"
+                win.panel = true
+            }
+        }
+    }
+
     // Sombra suave y difusa detrás de la tarjeta (no recorta, no recibe input).
     Rectangle {
         id: shadowSrc
@@ -257,9 +397,45 @@ PanelWindow {
         Behavior on y { enabled: !hoverZone.pulling; NumberAnimation { duration: Theme.durNormal; easing.type: Easing.OutQuint } }
 
         focus: win.open
-        // Escape en una subpágina (escritorios, portapapeles, calendario…) vuelve al menú;
+        // Escape en una subpágina (escritorios, portapapeles, calendario, bluetooth…) vuelve atrás;
         // en el menú principal cierra la isla.
-        Keys.onEscapePressed: { if (win.expanded && menu.page !== "menu") menu.page = "menu"; else win.collapse() }
+        Keys.onEscapePressed: {
+            if (win.expanded && menu.page !== "menu") menu.page = "menu"
+            else if (win.panel && win.panelKind === "status" && status.page !== "main") status.page = "main"
+            else win.collapse()
+        }
+
+        // Gesto horizontal de 2 dedos sobre la isla abierta (estilo Zen Browser):
+        // cambia entre Estado ↔ Menú ↔ Apps en segundo plano, o regresa desde subvistas.
+        property real swipeAccum: 0
+        Timer { id: swipeReset; interval: 220; onTriggered: pill.swipeAccum = 0 }
+        Timer { id: swipeCooldown; interval: 360 }
+        WheelHandler {
+            enabled: win.open
+            target: null
+            orientation: Qt.Horizontal
+            acceptedDevices: PointerDevice.TouchPad | PointerDevice.Mouse
+            onWheel: e => {
+                const dx = e.pixelDelta.x !== 0 ? e.pixelDelta.x : e.angleDelta.x * 0.5
+                const dy = e.pixelDelta.y !== 0 ? e.pixelDelta.y : e.angleDelta.y * 0.5
+                // Solo gestos claramente horizontales: el scroll vertical sigue libre para las listas.
+                if (Math.abs(dx) <= Math.abs(dy) * 1.2 || Math.abs(dx) < 1) {
+                    e.accepted = false
+                    return
+                }
+                e.accepted = true
+                if (swipeCooldown.running) return
+                pill.swipeAccum += dx
+                swipeReset.restart()
+                if (Math.abs(pill.swipeAccum) >= 45) {
+                    const dir = pill.swipeAccum > 0 ? 1 : -1
+                    pill.swipeAccum = 0
+                    swipeReset.stop()
+                    swipeCooldown.restart()
+                    win.handleHorizontalSwipe(dir)
+                }
+            }
+        }
 
         IslandCompact {
             id: compact
@@ -267,6 +443,7 @@ PanelWindow {
             // con vista previa crece hacia abajo desde arriba; si no, centrada (tirón incluido)
             y: compact.hasShot ? 0 : (parent.height - height) / 2
             active: win.shown && !win.open
+            monitorName: win.screen ? win.screen.name : ""
             opacity: win.open ? 0 : 1
             visible: opacity > 0
             Behavior on opacity { NumberAnimation { duration: Theme.durFast } }
@@ -281,7 +458,11 @@ PanelWindow {
             opacity: win.expanded ? 1 : 0
             visible: opacity > 0
             enabled: win.expanded
-            Behavior on opacity { NumberAnimation { duration: Theme.durFast } }
+            transform: Translate {
+                x: !win.open || win.panelIndex === 0 ? 0 : (win.panelIndex < 0 ? Theme.expandedW * 0.28 : -Theme.expandedW * 0.28)
+                Behavior on x { NumberAnimation { duration: Theme.durNormal; easing.type: Easing.OutQuint } }
+            }
+            Behavior on opacity { NumberAnimation { duration: Theme.durFast + 40 } }
             onDone: win.collapse()
         }
 
@@ -293,7 +474,12 @@ PanelWindow {
             open: win.panel && win.panelKind === "status"
             opacity: win.panel && win.panelKind === "status" ? 1 : 0
             visible: opacity > 0
-            Behavior on opacity { NumberAnimation { duration: Theme.durFast } }
+            enabled: open
+            transform: Translate {
+                x: !win.open || win.panelIndex === -1 ? 0 : -Theme.expandedW * 0.28
+                Behavior on x { NumberAnimation { duration: Theme.durNormal; easing.type: Easing.OutQuint } }
+            }
+            Behavior on opacity { NumberAnimation { duration: Theme.durFast + 40 } }
         }
         AppsPanel {
             id: apps
@@ -303,7 +489,12 @@ PanelWindow {
             open: win.panel && win.panelKind === "apps"
             opacity: win.panel && win.panelKind === "apps" ? 1 : 0
             visible: opacity > 0
-            Behavior on opacity { NumberAnimation { duration: Theme.durFast } }
+            enabled: open
+            transform: Translate {
+                x: !win.open || win.panelIndex === 1 ? 0 : Theme.expandedW * 0.28
+                Behavior on x { NumberAnimation { duration: Theme.durNormal; easing.type: Easing.OutQuint } }
+            }
+            Behavior on opacity { NumberAnimation { duration: Theme.durFast + 40 } }
         }
     }
 
@@ -314,6 +505,8 @@ PanelWindow {
             if (cmd === "show") { win.shown = true; hideTimer.stop() }
             else if (cmd === "hide") { win.expanded = false; win.shown = false }
             else if (cmd === "open") win.expanded = true
+            // Ctrl+Alt+B: abre la isla; si ya hay algo abierto (menú o panel), la cierra.
+            else if (cmd === "toggle") { if (win.open) win.collapse(); else win.expanded = true }
             else if (cmd === "clipboard") {
                 // Super+V: abre la isla en el portapapeles (o la cierra si ya está ahí).
                 if (win.expanded && menu.page === "clip") win.collapse()

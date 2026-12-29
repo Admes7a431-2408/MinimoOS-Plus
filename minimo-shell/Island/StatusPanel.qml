@@ -4,6 +4,7 @@ import QtQuick
 import "../Common"
 import "../Character"
 import "sections"
+import Quickshell
 import Quickshell.Io
 
 // Panel de estado del sistema (se abre deslizando sobre la isla): Internet, Recursos, Dispositivos.
@@ -11,13 +12,18 @@ import Quickshell.Io
 Item {
     id: root
     property bool open: false
-    implicitHeight: col.implicitHeight + Theme.padPanel * 2
+    property string page: "main"         // "main" | "wifi" | "bluetooth" | "audio" | "devices"
+    implicitHeight: (page === "bluetooth" ? btView.implicitHeight
+        : page === "wifi" ? wifiView.implicitHeight
+        : page === "audio" ? audioView.implicitHeight
+        : page === "devices" ? devView.implicitHeight
+        : col.implicitHeight) + Theme.padPanel * 2
     // La isla limita el alto (Theme.maxExpandedH): si el contenido no entra, se desplaza
     // dentro del panel con bordes difuminados en vez de cortarse.
     height: Math.min(implicitHeight, Theme.maxExpandedH)
 
     onOpenChanged: {
-        if (!open) { freeArmed = false; freeDisarm.stop(); freeApps = [] }
+        if (!open) { page = "main"; freeArmed = false; freeDisarm.stop(); freeApps = [] }
         if (open) flick.contentY = 0
         if (open) ppGet.running = true
         open ? SysStatus.acquire() : SysStatus.release()
@@ -180,12 +186,11 @@ Item {
     property string toast: Launch.error
     Timer { id: toastT; interval: 3500; onTriggered: root.toast = Qt.binding(() => Launch.error) }
     function showToast(t) { toast = t; toastT.restart() }
-    Process {
-        id: monProc
-        command: [Qt.resolvedUrl("../scripts/open-monitor.sh").toString().replace("file://", "")]
-        onExited: code => { if (code !== 0) root.showToast(I18n.tr("No hay un monitor del sistema instalado")) }
+    function openMonitor() {
+        const scr = QsWindow.window ? QsWindow.window.screen : null
+        CharacterBus.islandCommand("close")
+        MonitorState.show(scr)
     }
-    function openMonitor() { if (!monProc.running) monProc.running = true }
     // Lleva a la vista lo que recibe el foco con Tab (si el panel está desplazado).
     function ensureVisible(it) {
         if (!it || !flick.interactive) return
@@ -410,8 +415,16 @@ Item {
 
     Flickable {
         id: flick
-        anchors.fill: parent
-        contentWidth: width; contentHeight: root.implicitHeight
+        x: root.page === "main" ? 0 : -root.width * 0.3
+        y: 0
+        width: parent.width
+        height: parent.height
+        opacity: root.page === "main" ? 1 : 0
+        visible: opacity > 0
+        enabled: root.page === "main"
+        Behavior on x { NumberAnimation { duration: Theme.durNormal; easing.type: Easing.OutQuint } }
+        Behavior on opacity { NumberAnimation { duration: Theme.durFast + 60 } }
+        contentWidth: width; contentHeight: col.implicitHeight + Theme.padPanel * 2
         interactive: contentHeight > height + 1
         clip: true; boundsBehavior: Flickable.StopAtBounds
         flickDeceleration: 2600; maximumFlickVelocity: 2200
@@ -446,9 +459,8 @@ Item {
             }
         }
 
-        // Internet: estado de la conexión y, si hay placa Wi-Fi, el control de Wi-Fi con la
-        // lista de redes (antes en el menú de la isla) justo debajo.
-        Title { text: "Internet" }
+        // Conexiones: Internet/Wi-Fi y Bluetooth (Bluetooth abre su propia subvista sin estirar el panel).
+        Title { text: I18n.tr("Conexiones") }
         // Con Wi-Fi y todo bien, la fila de Wi-Fi ya lo dice: la de estado solo aparece con
         // cable, sin conexión o con un problema (sin internet, portal).
         Card {
@@ -463,7 +475,9 @@ Item {
                 valueColor: SysStatus.known && !SysStatus.online ? Theme.danger : Theme.textSecondary
             }
         }
-        WifiSection { id: wifiSec; width: parent.width; active: root.open }
+        WifiSection { id: wifiSec; width: parent.width; active: root.open; onOpenNetworks: root.page = "wifi" }
+        BluetoothSection { id: btSec; width: parent.width; onOpenDevices: root.page = "bluetooth" }
+        AudioSection { id: audioSec; width: parent.width; onOpenOutputs: root.page = "audio" }
 
         // Recursos: lo más importante (CPU y memoria) en dos anillos grandes; disco, batería y
         // GPU en filas compactas. Los números se animan; al pasar el mouse muestran más detalle.
@@ -481,8 +495,7 @@ Item {
                 Keys.onReturnPressed: wr.activate()
                 Keys.onSpacePressed: wr.activate()
                 function activate() {
-                    wifiSec.expanded = true; Network.scan()
-                    root.scrollTo(wifiSec.mapToItem(flick.contentItem, 0, 0).y - 40)   // que se vea la lista
+                    root.page = "wifi"
                 }
                 readonly property string quality: Network.signal >= 70 ? I18n.tr("Excelente") : Network.signal >= 45 ? I18n.tr("Buena")
                                                 : Network.signal >= 25 ? I18n.tr("Débil") : I18n.tr("Muy débil")
@@ -815,28 +828,116 @@ Item {
             }
         }
 
-        // Dispositivos
-        Title { text: I18n.tr("Dispositivos"); topPadding: 8 }
-        Card {
-            Repeater { model: root.d ? root.d.keyboards : []; Row2 { required property var modelData; icon: "keyboard"; label: I18n.tr("Teclado"); value: modelData } }
-            Repeater { model: root.d ? root.d.mice : []; Row2 { required property var modelData; icon: "mouse"; label: I18n.tr("Mouse"); value: modelData } }
-            Row2 { visible: !!(root.d && root.d.audio); icon: "volume"; label: "Audio"; value: root.d ? root.d.audio : "" }
-            Repeater { model: root.d ? root.d.bluetooth : []; Row2 { required property var modelData; icon: "bluetooth"; label: "Bluetooth"; value: modelData } }
-            Repeater { model: root.d ? root.d.usb : []; Row2 { required property var modelData; icon: "usb"; label: "USB"; value: modelData } }
-            Row2 { visible: !root.d; icon: "info"; label: I18n.tr("Buscando…"); value: "" }
+        // Dispositivos: abre su propia subvista dedicada (sin estirar el panel principal).
+        Rectangle {
+            id: devHeader
+            width: parent.width; height: 42; radius: 16
+            color: devHMouse.containsMouse ? Theme.hover : Theme.surface
+            Behavior on color { ColorAnimation { duration: Theme.durMicro } }
+            readonly property int devCount: !root.d ? 0
+                : (root.d.keyboards ? root.d.keyboards.length : 0)
+                + (root.d.mice ? root.d.mice.length : 0)
+                + (root.d.audio ? 1 : 0)
+                + (root.d.bluetooth ? root.d.bluetooth.length : 0)
+                + (root.d.usb ? root.d.usb.length : 0)
+
+            Row {
+                anchors.left: parent.left; anchors.leftMargin: 14
+                anchors.verticalCenter: parent.verticalCenter
+                spacing: 8
+                Icon { name: "usb"; size: 15; tone: "dark"; anchors.verticalCenter: parent.verticalCenter }
+                Text {
+                    text: I18n.tr("Dispositivos")
+                    color: Theme.textPrimary
+                    font.family: Theme.font; font.pixelSize: Theme.fontLabel; font.weight: Font.Medium
+                    anchors.verticalCenter: parent.verticalCenter
+                }
+                Text {
+                    visible: devHeader.devCount > 0
+                    text: "· " + devHeader.devCount
+                    color: Theme.textSecondary
+                    font.family: Theme.font; font.pixelSize: Theme.fontCaption
+                    anchors.verticalCenter: parent.verticalCenter
+                }
+            }
+            Icon {
+                anchors.right: parent.right; anchors.rightMargin: 12
+                anchors.verticalCenter: parent.verticalCenter
+                name: "back"; size: 14; tone: "gray"
+                rotation: 180
+                opacity: devHMouse.containsMouse ? 1 : 0.6
+                Behavior on opacity { NumberAnimation { duration: Theme.durMicro } }
+            }
+            MouseArea {
+                id: devHMouse
+                anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
+                onClicked: root.page = "devices"
+            }
         }
     }
+    }
+    WifiView {
+        id: wifiView
+        x: root.page === "wifi" ? Theme.padPanel : root.width * 0.3
+        y: Theme.padPanel
+        width: root.width - Theme.padPanel * 2
+        opacity: root.page === "wifi" ? 1 : 0
+        visible: opacity > 0
+        enabled: root.page === "wifi"
+        active: root.open && root.page === "wifi"
+        Behavior on x { NumberAnimation { duration: Theme.durNormal; easing.type: Easing.OutQuint } }
+        Behavior on opacity { NumberAnimation { duration: Theme.durFast + 60 } }
+        onBack: root.page = "main"
+    }
+    BluetoothView {
+        id: btView
+        x: root.page === "bluetooth" ? Theme.padPanel : root.width * 0.3
+        y: Theme.padPanel
+        width: root.width - Theme.padPanel * 2
+        opacity: root.page === "bluetooth" ? 1 : 0
+        visible: opacity > 0
+        enabled: root.page === "bluetooth"
+        active: root.open && root.page === "bluetooth"
+        Behavior on x { NumberAnimation { duration: Theme.durNormal; easing.type: Easing.OutQuint } }
+        Behavior on opacity { NumberAnimation { duration: Theme.durFast + 60 } }
+        onBack: root.page = "main"
+    }
+    AudioView {
+        id: audioView
+        x: root.page === "audio" ? Theme.padPanel : root.width * 0.3
+        y: Theme.padPanel
+        width: root.width - Theme.padPanel * 2
+        opacity: root.page === "audio" ? 1 : 0
+        visible: opacity > 0
+        enabled: root.page === "audio"
+        active: root.open && root.page === "audio"
+        Behavior on x { NumberAnimation { duration: Theme.durNormal; easing.type: Easing.OutQuint } }
+        Behavior on opacity { NumberAnimation { duration: Theme.durFast + 60 } }
+        onBack: root.page = "main"
+    }
+    DevicesView {
+        id: devView
+        x: root.page === "devices" ? Theme.padPanel : root.width * 0.3
+        y: Theme.padPanel
+        width: root.width - Theme.padPanel * 2
+        opacity: root.page === "devices" ? 1 : 0
+        visible: opacity > 0
+        enabled: root.page === "devices"
+        devices: root.d
+        Behavior on x { NumberAnimation { duration: Theme.durNormal; easing.type: Easing.OutQuint } }
+        Behavior on opacity { NumberAnimation { duration: Theme.durFast + 60 } }
+        onBack: root.page = "main"
     }
     // Bordes difuminados: indican que hay más contenido arriba o abajo.
     Rectangle {
         anchors.top: parent.top; width: parent.width; height: 28
-        opacity: flick.interactive && flick.contentY > 2 ? 1 : 0; visible: opacity > 0
+        opacity: root.page === "main" && flick.interactive && flick.contentY > 2 ? 1 : 0; visible: opacity > 0
         Behavior on opacity { NumberAnimation { duration: Theme.durFast } }
         gradient: Gradient { GradientStop { position: 0; color: Theme.card } GradientStop { position: 1; color: Qt.rgba(Theme.card.r, Theme.card.g, Theme.card.b, 0) } }
     }
     Rectangle {
         anchors.bottom: parent.bottom; width: parent.width; height: 36
-        opacity: flick.interactive && flick.contentY < flick.contentHeight - flick.height - 2 ? 1 : 0; visible: opacity > 0
+        opacity: root.page === "main" && flick.interactive && flick.contentY < flick.contentHeight - flick.height - 2 ? 1 : 0; visible: opacity > 0
         Behavior on opacity { NumberAnimation { duration: Theme.durFast } }
         gradient: Gradient { GradientStop { position: 0; color: Qt.rgba(Theme.card.r, Theme.card.g, Theme.card.b, 0) } GradientStop { position: 1; color: Theme.card } }
     }

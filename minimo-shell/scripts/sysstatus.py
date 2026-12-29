@@ -80,20 +80,55 @@ def network():
 SKIP = ("virtual", "power-button", "sleep-button", "video-bus", "ydotool", "hotkeys", "wmi", "consumer-control",
         "system-control", "avrcp", "pc-speaker", "lid-switch")
 
+DEVICE_ALIASES = {
+    "36ae:feab": "Keyboard WB-555",
+    "30fa:1440": "USB mouse GM-320",
+}
+
+def input_usb_ids():
+    # Mapea nombre normalizado → "vendor:product" desde /proc/bus/input/devices.
+    ids, vid_pid = {}, ""
+    try:
+        with open("/proc/bus/input/devices") as f:
+            for l in f:
+                if l.startswith("I:"):
+                    parts = dict(p.split("=", 1) for p in l[2:].split() if "=" in p)
+                    v, p = parts.get("Vendor", "").lower(), parts.get("Product", "").lower()
+                    vid_pid = f"{v}:{p}" if v and p else ""
+                elif l.startswith("N: Name=") and vid_pid:
+                    name = l.split('"', 2)[1].lower().replace("-", " ")
+                    norm = " ".join(w for w in name.split() if not w.isdigit())
+                    if norm: ids[norm] = vid_pid
+                elif l == "\n":
+                    vid_pid = ""
+    except OSError:
+        pass
+    return ids
+
 def devices():
     out = {"keyboards": [], "mice": [], "audio": "", "bluetooth": [], "usb": []}
     try:
         d = json.loads(run(["hyprctl", "devices", "-j"]) or "{}")
     except ValueError:
         d = {}
+    usb_ids = input_usb_ids()
     def clean(lst, drop):
-        # Un mismo aparato expone varias interfaces ("… keyboard 1", "… keyboard mouse"):
-        # se quitan sufijos numéricos y las interfaces del otro tipo.
+        # Un mismo aparato expone varias interfaces ("… keyboard 1", "… keyboard keyboard"):
+        # se quitan sufijos numéricos, repeticiones de "keyboard"/"mouse" y las interfaces del otro tipo.
         seen = []
         for x in lst:
             n = x.get("name", "").lower()
             if any(s in n for s in SKIP) or drop in n: continue
-            pretty = " ".join(w for w in n.replace("-", " ").split() if not w.isdigit()).capitalize()
+            words = [w for w in n.replace("-", " ").split() if not w.isdigit()]
+            norm = " ".join(words)
+            alias = DEVICE_ALIASES.get(usb_ids.get(norm, ""))
+            if alias:
+                pretty = alias
+            else:
+                dedup = []
+                for w in words:
+                    if not (w in ("keyboard", "mouse") and w in dedup): dedup.append(w)
+                pretty = " ".join(dedup).capitalize()
             if pretty and pretty not in seen: seen.append(pretty)
         return seen
     out["keyboards"] = clean(d.get("keyboards", []), "mouse")

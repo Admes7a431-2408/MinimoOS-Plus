@@ -11,6 +11,7 @@ singleton LauncherState 1.0 LauncherState.qml
 singleton Media 1.0 Media.qml
 singleton Recorder 1.0 Recorder.qml
 singleton SettingsState 1.0 SettingsState.qml
+singleton MonitorState 1.0 MonitorState.qml
 MSwitch 1.0 MSwitch.qml
 singleton CharacterBus 1.0 CharacterBus.qml
 singleton IdleState 1.0 IdleState.qml

@@ -4,6 +4,7 @@ pragma Singleton
 import QtQuick
 import Quickshell
 import Quickshell.Io
+import "apps.js" as AppsLogic
 
 // Brillo y saturación por software (shader de Hyprland), persistidos en
 // ~/.config/minimo-os/state.json y reaplicados al iniciar. También guarda el fondo.
@@ -27,22 +28,28 @@ Singleton {
     property int emojiTone: 0               // tono de piel del selector de emojis (0 = amarillo, 1..5 = claro..oscuro)
     property string theme: "light"          // "light" | "dark"
     property int sleepMinutes: 1            // dormir tras inactividad (1, 2 o 5 min)
-    // Menú de la isla: elementos fijados (en orden) y accesos propios { id, label, cmd }.
+    // Menú de la isla: elementos fijados (en orden) y accesos propios { id, label, cmd, iconPath? }.
     property var pins: ["volume", "brightness", "vibrance", "terminal", "record", "capture", "desktops", "notes", "browser", "files", "screenoff"]
     // "Apagar monitor" se agregó después de 1.2.3: se fija una sola vez en estados guardados de antes.
     property bool screenOffOffered: true
     property var customItems: []
+    property var favoriteApps: []           // lanzador: ids de apps favoritas (en orden)
+    property var appUsage: ({})             // lanzador: { id: { n, t } } uso con decaimiento (apps.js)
     // Idioma: el guardado; si no hay, el del sistema (LANG en… → inglés, si no español).
     property string language: (Quickshell.env("LANG") || "").startsWith("en") ? "en" : "es"
     property var pinOrder: []               // orden de todos los elementos del menú (fijados o no)
-    // Fondo animado (video o GIF con mpvpaper). Vacío = fondo estático.
+    // Fondo animado (video o GIF con mpvpaper; scenes con linux-wallpaperengine). Vacío = fondo estático.
     property string liveWallpaper: ""
     property bool livePauseCovered: true    // pausar si hay ventanas encima
+    property int liveShuffle: 0             // minutos entre cambios al azar entre los videos del Workshop; 0 = apagado
+    property string liveFit: "fill"         // "fill" | "fit" | "stretch"
+    property bool liveHideWidgets: true     // apagar relojes/fechas/reproductores en scenes (suelen fallar en Linux)
 
     function setWallpaper(path) {
         wallpaper = path
         if (path !== "") wallpaperHistory = [path].concat(wallpaperHistory.filter(p => p !== path)).slice(0, 24)
         if (liveWallpaper !== "") liveWallpaper = ""
+        liveShuffle = 0
         save()
     }
     // Quitar un fondo de la lista (y dejar de usarlo si era el actual).
@@ -68,8 +75,13 @@ Singleton {
     function setPinOrder(list) { pinOrder = list; save() }
     function setLanguage(v) { language = v === "en" ? "en" : "es"; save() }
     function setCustomItems(list) { customItems = list; save() }
+    function setFavoriteApps(list) { favoriteApps = list; save() }
+    function setAppUsage(o) { appUsage = o; save() }
     function setLiveWallpaper(p) { liveWallpaper = p; save() }
     function setLivePauseCovered(v) { livePauseCovered = v; save() }
+    function setLiveShuffle(m) { liveShuffle = m; save() }
+    function setLiveFit(m) { liveFit = ["fill", "fit", "stretch"].indexOf(m) >= 0 ? m : "fill"; save() }
+    function setLiveHideWidgets(v) { liveHideWidgets = !!v; save() }
     // Empuja el tema al singleton Theme (sin dependencia inversa: evita init cíclico).
     onThemeChanged: { Theme.dark = theme === "dark"; if (loaded) syncDialogTheme() }
     // Diálogo de contraseña (hyprpolkitagent/hyprtoolkit) con el mismo tema: un comando suelto, sin procesos vivos.
@@ -80,10 +92,13 @@ Singleton {
                                      islandAutoHide: root.islandAutoHide, islandSmartHide: root.islandSmartHide, characterAnimated: root.characterAnimated, reduceMotion: root.reduceMotion, highContrast: root.highContrast, welcomed: root.welcomed, emojiTone: root.emojiTone, updateAutoCheck: root.updateAutoCheck, updateLast: root.updateLast,
                                      sleepMinutes: root.sleepMinutes, theme: root.theme, language: root.language,
                                      pins: root.pins, pinOrder: root.pinOrder, customItems: root.customItems,
-                                     liveWallpaper: root.liveWallpaper, livePauseCovered: root.livePauseCovered, screenOffOffered: root.screenOffOffered }, null, 2))
+                                     liveWallpaper: root.liveWallpaper, livePauseCovered: root.livePauseCovered, liveShuffle: root.liveShuffle,
+                                     liveFit: root.liveFit, liveHideWidgets: root.liveHideWidgets, screenOffOffered: root.screenOffOffered,
+                                     favoriteApps: root.favoriteApps, appUsage: root.appUsage }, null, 2))
     }
 
     readonly property string stateDir: Quickshell.env("HOME") + "/.config/minimo-os"
+    readonly property string iconsDir: stateDir + "/icons"
     readonly property string applyScript: Qt.resolvedUrl("../scripts/apply-color.sh").toString().replace("file://", "")
 
     function set(sat, bri) {
@@ -140,6 +155,11 @@ Singleton {
                 if (Array.isArray(s.pinOrder)) root.pinOrder = s.pinOrder.filter(p => typeof p === "string")
                 root.liveWallpaper = typeof s.liveWallpaper === "string" ? s.liveWallpaper : ""
                 root.livePauseCovered = s.livePauseCovered ?? true
+                root.liveShuffle = [5, 15, 30, 60].indexOf(s.liveShuffle) >= 0 ? s.liveShuffle : 0
+                root.liveFit = ["fill", "fit", "stretch"].indexOf(s.liveFit) >= 0 ? s.liveFit : "fill"
+                root.liveHideWidgets = s.liveHideWidgets ?? true
+                if (Array.isArray(s.favoriteApps)) root.favoriteApps = s.favoriteApps.filter(a => typeof a === "string")
+                root.appUsage = AppsLogic.cleanUsage(s.appUsage)
                 if (Array.isArray(s.customItems)) root.customItems = s.customItems.filter(c => c && c.id && c.label && c.cmd)
                 root.set(s.saturation ?? 1.0, s.brightness ?? 1.0)
             } catch (e) {}

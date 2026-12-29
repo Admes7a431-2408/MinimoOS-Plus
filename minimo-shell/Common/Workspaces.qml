@@ -11,6 +11,15 @@ Singleton {
     id: root
     readonly property var list: Hyprland.workspaces.values.filter(w => w.id > 0).sort((a, b) => a.id - b.id)
     readonly property int activeId: Hyprland.focusedWorkspace ? Hyprland.focusedWorkspace.id : -1
+    function listForMonitor(monName) {
+        if (!monName || Hyprland.monitors.values.length <= 1) return list
+        return list.filter(w => w.monitor && w.monitor.name === monName)
+    }
+    function activeIdForMonitor(monName) {
+        if (!monName) return activeId
+        const mon = Hyprland.monitors.values.find(m => m.name === monName)
+        return mon && mon.activeWorkspace ? mon.activeWorkspace.id : activeId
+    }
     property real lastSwitch: 0      // para el indicador de puntos (reloj monotónico)
     property real lastWheel: 0
     property real wheelAcc: 0
@@ -18,7 +27,6 @@ Singleton {
 
     // Reloj monotónico: Date.now() se rompe si NTP/RTC salta al arrancar.
     ElapsedTimer { id: monoClock }
-    Component.onCompleted: monoClock.restart()
     function monoNow() { return monoClock.elapsedMs() }
 
     function dispatchWs(target) {
@@ -44,6 +52,20 @@ Singleton {
         if (Math.abs(wheelAcc) < 120 || (sinceLast >= 0 && sinceLast < 220)) return
         lastWheel = now
         wheelAcc = 0
+        // En doble monitor, permitir avanzar al siguiente escritorio vacío dentro del rango del monitor
+        // (eDP-1: 1–5, HDMI-A-1: 6–9) sin saltar nunca al otro monitor.
+        const mon = Hyprland.focusedMonitor
+        const mname = mon ? mon.name : ""
+        if (Hyprland.monitors.values.length > 1 && mon && mon.activeWorkspace) {
+            const cur = mon.activeWorkspace.id
+            const minId = mname === "HDMI-A-1" ? 6 : 1
+            const maxId = mname === "HDMI-A-1" ? 9 : 5
+            const next = deltaY > 0 ? cur - 1 : cur + 1
+            if (next >= minId && next <= maxId) {
+                dispatchWs(String(next))
+            }
+            return
+        }
         dispatchWs(deltaY > 0 ? "r-1" : "r+1")
     }
     // Reordenar: `order` es la nueva secuencia de IDs; el contenido del escritorio que
@@ -64,22 +86,25 @@ Singleton {
     }
     signal reordered()
     Process { id: reorderProc; onExited: { Hyprland.refreshWorkspaces(); Hyprland.refreshToplevels(); root.reordered() } }
-    // Compactar: al quedar vacío un escritorio (ventana cerrada o movida, o al salir de uno
-    // vacío) se corren los siguientes para no dejar huecos. Solo por eventos, sin sondeo;
-    // una ejecución por ráfaga.
+    // Sin huecos forzados: un escritorio vacío solo desaparece si no hay ninguno con
+    // ventanas (ni el activo) a su derecha. keep-ws.py marca persistentes los ids bajo ese
+    // límite; las ventanas nunca cambian de número. Solo por eventos, una ejecución por ráfaga.
     Connections {
         target: Hyprland
         function onRawEvent(ev) {
             const n = ev.name
-            if (n === "closewindow" || n === "movewindowv2" || n === "destroyworkspacev2") compactLater.restart()
+            if (n === "closewindow" || n === "openwindow" || n === "movewindowv2" || n === "workspacev2"
+                || n === "createworkspacev2" || n === "destroyworkspacev2") keepLater.restart()
         }
     }
-    Timer { id: compactLater; interval: 350; onTriggered: { if (reorderProc.running) restart(); else if (!compactProc.running) compactProc.running = true } }
+    Timer { id: keepLater; interval: 250; onTriggered: { if (reorderProc.running) restart(); else if (!keepProc.running) keepProc.running = true } }
     Process {
-        id: compactProc
-        command: [Qt.resolvedUrl("../scripts/compact-ws.py").toString().replace("file://", "")]
+        id: keepProc
+        command: [Qt.resolvedUrl("../scripts/keep-ws.py").toString().replace("file://", "")]
         onExited: { Hyprland.refreshWorkspaces(); Hyprland.refreshToplevels() }
     }
+    Component.onCompleted: { monoClock.restart(); keepProc.running = true }
     function goTo(id) { dispatchWs(String(id)) }
-    function goEmpty() { dispatchWs("emptynm") }
+    // Nuevo escritorio: el siguiente número tras el último existente.
+    function goEmpty() { dispatchWs(String(list.reduce((m, w) => Math.max(m, w.id), 0) + 1)) }
 }

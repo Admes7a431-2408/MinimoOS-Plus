@@ -16,6 +16,11 @@ Singleton {
     property var queue: []
     readonly property var current: queue.length > 0 ? queue[0] : null
     property bool dnd: false
+    // Historial en memoria durante la sesión (máx. 20; las fijadas/persistentes suben arriba).
+    property var history: []
+    property int nextId: 1
+    readonly property int unreadCount: history.filter(h => h.unread || h.pinned).length
+    readonly property int pinnedCount: history.filter(h => h.pinned).length
     // Mouse encima de alguna isla (una por monitor): no corre el tiempo.
     property int hovers: 0
     readonly property bool paused: hovers > 0
@@ -58,6 +63,107 @@ Singleton {
         return n.image && !n.appIcon && n.image !== "" ? n.image : ""
     }
 
+    function isPersistent(n) {
+        if (!n) return false
+        if (n.urgency === NotificationUrgency.Critical) return true
+        const h = n.hints || {}
+        if (h.resident === true) return true
+        const hay = ((n.appName || "") + " " + (n.summary || "") + " " + (n.body || "")).toLowerCase()
+        return /\b(update|updates|actualiz|cachy|pacman|paru|yay|fwupd|firmware|cach[eé]|bater[ií]a|cr[ií]tic|seguridad|security)\b/.test(hay)
+    }
+
+    function record(n) {
+        if (!n) return
+        const summary = (n.summary || "").trim()
+        const body = (n.body || "").replace(/\s+/g, " ").trim()
+        const appName = (n.appName || "Sistema").trim()
+        if (summary === "" && body === "") return
+        const h = n.hints || {}
+        const openPath = typeof h["x-minimo-open"] === "string" ? h["x-minimo-open"] : ""
+        const pinned = isPersistent(n)
+        const now = Date.now()
+
+        let list = root.history.slice()
+        const idx = list.findIndex(x => x.appName === appName && x.summary === summary)
+        if (idx >= 0) {
+            const old = list.splice(idx, 1)[0]
+            list.unshift({
+                id: old.id,
+                appName: appName,
+                summary: summary,
+                body: body || old.body,
+                icon: iconOf(n) || old.icon,
+                desktopEntry: n.desktopEntry || old.desktopEntry,
+                openPath: openPath || old.openPath,
+                time: now,
+                unread: true,
+                pinned: old.pinned || pinned,
+                minimo: !!n.minimo,
+                action: n.action || old.action || ""
+            })
+        } else {
+            list.unshift({
+                id: root.nextId++,
+                appName: appName,
+                summary: summary,
+                body: body,
+                icon: iconOf(n),
+                desktopEntry: n.desktopEntry || "",
+                openPath: openPath,
+                time: now,
+                unread: true,
+                pinned: pinned,
+                minimo: !!n.minimo,
+                action: n.action || ""
+            })
+        }
+        // Fijadas siempre arriba, luego más recientes.
+        list.sort((a, b) => (b.pinned - a.pinned) || (b.time - a.time))
+        while (list.length > 20) {
+            // Descartar primero las más viejas no fijadas.
+            let dropIdx = -1
+            for (let i = list.length - 1; i >= 0; i--) {
+                if (!list[i].pinned) { dropIdx = i; break }
+            }
+            list.splice(dropIdx >= 0 ? dropIdx : list.length - 1, 1)
+        }
+        root.history = list
+    }
+
+    function markRead(id) {
+        root.history = root.history.map(x => x.id === id ? Object.assign({}, x, { unread: false, pinned: false }) : x)
+    }
+    function markAllRead() {
+        root.history = root.history.map(x => Object.assign({}, x, { unread: false, pinned: false }))
+    }
+    function removeHistory(id) {
+        root.history = root.history.filter(x => x.id !== id)
+    }
+    function clearHistory() {
+        root.history = []
+    }
+    function openHistory(item) {
+        if (!item) return
+        markRead(item.id)
+        const appLower = (item.appName || "").toLowerCase()
+        if (item.minimo && item.action === "atajos") { SettingsState.section = "atajos"; SettingsState.show() }
+        else if (item.minimo && item.action) CharacterBus.islandCommand(item.action)
+        else if (appLower === "cachy-update" || appLower === "arch-update") Quickshell.execDetached(["kitty", "-e", "cachy-update"])
+        else if (item.openPath && item.openPath.startsWith("/")) Quickshell.execDetached(["xdg-open", item.openPath])
+        else if (item.desktopEntry || item.appName) {
+            Quickshell.execDetached([Qt.resolvedUrl("../scripts/focus-app.py").toString().replace("file://", ""),
+                                     item.desktopEntry || "", item.appName || ""])
+        }
+        CharacterBus.islandCommand("close")
+    }
+    function relativeTime(ts, nowMs) {
+        const diff = Math.max(0, Math.floor(((nowMs || Date.now()) - ts) / 1000))
+        if (diff < 60) return I18n.tr("ahora")
+        if (diff < 3600) return I18n.tr("hace %1 min", Math.floor(diff / 60))
+        if (diff < 86400) return I18n.tr("hace %1 h", Math.floor(diff / 3600))
+        return Qt.formatDateTime(new Date(ts), "HH:mm")
+    }
+
     // Saca una notificación concreta de la cola. Nunca "la primera a ciegas": invocar una
     // acción puede cerrar la notificación (closed → filtro) antes de que volvamos acá, y
     // quitar queue[0] después se llevaría la siguiente sin mostrarla.
@@ -67,14 +173,16 @@ Singleton {
     function finish(n) { const live = queue.indexOf(n) >= 0; drop(n); if (live) n.dismiss() }
     // Cierra la actual (el usuario la descartó o se venció el tiempo).
     function dismiss() { const n = current; if (n) finish(n) }
-    // Clic en el aviso: acción "default" si existe; si no, trae la app (desminimiza y enfoca).
+    // Clic en el aviso: acción "default" si existe; si no, Cachy-Update directo o traer la app.
     function activate() {
         const n = current
         if (!n) return
+        const appLower = (n.appName || "").toLowerCase()
         const def = Array.from(n.actions || []).find(a => a.identifier === "default")
         const open = n.hints ? n.hints["x-minimo-open"] : ""
         if (n.minimo && n.action === "atajos") { SettingsState.section = "atajos"; SettingsState.show() }
         else if (n.minimo) { if (n.action) CharacterBus.islandCommand(n.action) }   // aviso propio: abre su panel
+        else if (appLower === "cachy-update" || appLower === "arch-update") Quickshell.execDetached(["kitty", "-e", "cachy-update"])
         else if (typeof open === "string" && open.startsWith("/")) Quickshell.execDetached(["xdg-open", open])   // captura: abrirla
         else if (def) def.invoke()
         else Quickshell.execDetached([Qt.resolvedUrl("../scripts/focus-app.py").toString().replace("file://", ""),
@@ -93,6 +201,7 @@ Singleton {
         let q = root.queue.concat([n])
         while (q.length > 8) { const old = q.splice(1, 1)[0]; old.expire() }
         root.queue = q
+        root.record(n)
     }
     // Retira un aviso propio que ya no corresponde.
     function withdraw(tag) { if (tag) root.queue = root.queue.filter(n => !(n.minimo && n.tag === tag)) }
@@ -106,6 +215,7 @@ Singleton {
         imageSupported: true
         persistenceSupported: false
         onNotification: n => {
+            root.record(n)
             const critical = n.urgency === NotificationUrgency.Critical
             if (root.dnd && !critical) { root.missed++; n.expire(); return }
             if (root.queue.indexOf(n) >= 0) return          // reemplazo de una ya en cola: se actualiza sola

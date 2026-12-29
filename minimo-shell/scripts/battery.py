@@ -7,7 +7,9 @@
 # cuesta nada. Simulador: si existe ~/.cache/minimo/fake-battery.json se usa ese archivo
 # (scripts/fake-laptop.sh lo escribe y avisa a la shell); si no existe, no hace nada.
 # Línea extra: {"backlight": bool} indica si hay brillo real (/sys/class/backlight + brightnessctl).
-import json, os, shutil, subprocess, sys, time
+import ctypes, json, os, shutil, signal, subprocess, sys, time
+
+PR_SET_PDEATHSIG = 1
 
 FAKE = os.path.expanduser("~/.cache/minimo/fake-battery.json")
 BASE = "/sys/class/power_supply"
@@ -58,11 +60,51 @@ def main():
         b = read()
         if b != last: last = b; out(b)
     emit()
+    initial_ppid = os.getppid()
+    p = None
+    libc = ctypes.CDLL("libc.so.6")
+
+    def _stop_child(_signum=None, _frame=None):
+        if p is not None:
+            try:
+                os.kill(p.pid, signal.SIGTERM)
+            except OSError:
+                pass
+        os._exit(0)
+
+    signal.signal(signal.SIGTERM, _stop_child)
+    signal.signal(signal.SIGINT, _stop_child)
+    libc.prctl(PR_SET_PDEATHSIG, signal.SIGTERM)
+    if os.getppid() != initial_ppid or os.getppid() == 1:
+        _stop_child()
+
     if os.path.exists(FAKE):
         while True: time.sleep(3600)      # el simulador avisa con "laptop rescan"
     if shutil.which("upower"):
-        p = subprocess.Popen(["upower", "--monitor"], stdout=subprocess.PIPE, text=True)
-        for _ in p.stdout: emit()
+        parent_pid = os.getpid()
+
+        def _pdeathsig():
+            libc.prctl(PR_SET_PDEATHSIG, signal.SIGTERM)
+            if os.getppid() != parent_pid:
+                os._exit(0)
+
+        p = subprocess.Popen(
+            ["upower", "--monitor"],
+            stdout=subprocess.PIPE,
+            text=True,
+            preexec_fn=_pdeathsig,
+        )
+        try:
+            for _ in p.stdout:
+                emit()
+        finally:
+            if p.poll() is None:
+                p.terminate()
+                try:
+                    p.wait(timeout=1.0)
+                except subprocess.TimeoutExpired:
+                    p.kill()
+                    p.wait()
     while True:
         time.sleep(60); emit()
 

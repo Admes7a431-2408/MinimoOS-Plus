@@ -82,7 +82,7 @@ EN = {
     "Subir volumen": "Volume up", "Bajar volumen": "Volume down", "Silenciar": "Mute",
     "Silenciar micrófono": "Mute microphone", "Reproducir / pausar": "Play / pause",
     "Siguiente pista": "Next track", "Pista anterior": "Previous track",
-    "Ajustes": "Settings", "Abrir la isla": "Open the island", "Portapapeles": "Clipboard",
+    "Ajustes": "Settings", "Abrir o cerrar la isla": "Open or close the island", "Portapapeles": "Clipboard",
     "Lanzador de Minimo": "Minimo launcher", "Grabar pantalla": "Record screen",
     "Vista de ventanas": "Window overview", "Captura de una zona": "Screenshot of an area",
     "Captura de pantalla completa": "Full-screen screenshot", "Terminal": "Terminal",
@@ -123,7 +123,7 @@ def describe(key, act, arg, desc):
         if "settings section atajos" in c: return T("Ver todos los atajos"), "Aplicaciones"
         if "notifs dnd" in c: return T("No molestar"), "Avisos"
         if "notifs clear" in c: return T("Descartar todos los avisos"), "Avisos"
-        if "island open" in c: return T("Abrir la isla"), "Aplicaciones"
+        if "island toggle" in c or "island open" in c: return T("Abrir o cerrar la isla"), "Aplicaciones"
         if "island clipboard" in c: return T("Portapapeles"), "Aplicaciones"
         if "launcher toggle" in c: return T("Lanzador de Minimo"), "Aplicaciones"
         if "recorder toggle" in c: return T("Grabar pantalla"), "Capturas"

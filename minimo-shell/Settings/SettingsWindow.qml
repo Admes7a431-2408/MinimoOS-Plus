@@ -70,6 +70,7 @@ PanelWindow {
         clip: true
         focus: true
         Keys.onEscapePressed: {
+            if (SettingsState.workshopOpen) { SettingsState.workshopOpen = false; return }
             if (display.pending !== null) { display.revert(); return }
             if (SettingsState.section === "pantalla" && display.anyListOpen) { display.closeLists(); return }
             SettingsState.hide()
@@ -228,5 +229,8 @@ PanelWindow {
                 }
             }
         }
+
+        // Fondos del Workshop: diálogo flotante con miniaturas.
+        WorkshopPicker { anchors.fill: parent }
     }
 }

@@ -26,6 +26,7 @@ Singleton {
 
     property string connecting: ""        // SSID en curso
     property string error: ""             // último error (texto corto)
+    property string failedAuthSsid: ""    // SSID con clave errónea para reabrir campo de clave
 
     // nmcli -t separa con ":" y escapa ":" dentro de los valores como "\:".
     function fields(line) {
@@ -98,7 +99,7 @@ Singleton {
 
     // Conectar: guardada → `con up`; abierta → directo; con clave → `dev wifi connect … password`.
     function connect(ssid, password) {
-        error = ""; connecting = ssid
+        error = ""; failedAuthSsid = ""; connecting = ssid
         const isKnown = known.indexOf(ssid) >= 0
         if (isKnown && !password) conn.command = ["nmcli", "con", "up", "id", ssid]
         else if (password) conn.command = ["nmcli", "dev", "wifi", "connect", ssid, "password", password]
@@ -109,14 +110,29 @@ Singleton {
         Quickshell.execDetached(["sh", "-c", "nmcli -t -f DEVICE,TYPE dev | grep ':wifi$' | cut -d: -f1 | xargs -r -n1 nmcli dev disconnect"])
         later.restart()
     }
+    // Olvidar red guardada (borra el perfil en NetworkManager y actualiza la lista).
+    function forget(ssid) {
+        if (!ssid) return
+        error = ""; failedAuthSsid = ""
+        known = known.filter(k => k !== ssid)
+        networks = networks.map(n => n.ssid === ssid ? Object.assign({}, n, { known: false, active: false }) : n)
+        forgetProc.command = ["nmcli", "con", "delete", "id", ssid]
+        forgetProc.running = true
+    }
+    Process {
+        id: forgetProc
+        onExited: root.refresh()
+    }
     Process {
         id: conn
         stderr: StdioCollector { id: connErr }
         onExited: code => {
+            const tried = root.connecting
             if (code !== 0) {
                 const t = connErr.text.toLowerCase()
-                root.error = (t.includes("secrets") || t.includes("password") || t.includes("802-11-wireless-security"))
-                    ? I18n.tr("Contraseña incorrecta") : I18n.tr("No se pudo conectar")
+                const badPass = t.includes("secrets") || t.includes("password") || t.includes("802-11-wireless-security")
+                root.error = badPass ? I18n.tr("Contraseña incorrecta") : I18n.tr("No se pudo conectar")
+                if (badPass) root.failedAuthSsid = tried
             }
             root.connecting = ""
             root.refresh()

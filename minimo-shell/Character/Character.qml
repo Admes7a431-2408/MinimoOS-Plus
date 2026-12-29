@@ -28,9 +28,16 @@ Item {
     readonly property bool tracking: Cursor.ok && Cursor.x >= 0
     // Sigue el mouse solo si está visible y despierto (dormido no consulta el cursor).
     readonly property bool followsMouse: active && !asleep
-    onFollowsMouseChanged: followsMouse ? Cursor.acquire() : Cursor.release()
-    Component.onCompleted: if (followsMouse) Cursor.acquire()
-    Component.onDestruction: { if (followsMouse) Cursor.release(); if (dancing) Media.release() }
+    // Guarda por instancia: acquire/release de Cursor siempre balanceados (nunca doble acquire
+    // por Component.onCompleted + onFollowsMouseChanged, ni release sin acquire).
+    property bool _cursorHeld: false
+    function _syncCursor() {
+        if (followsMouse && !_cursorHeld) { _cursorHeld = true; Cursor.acquire() }
+        else if (!followsMouse && _cursorHeld) { _cursorHeld = false; Cursor.release() }
+    }
+    onFollowsMouseChanged: _syncCursor()
+    Component.onCompleted: _syncCursor()
+    Component.onDestruction: { if (_cursorHeld) { _cursorHeld = false; Cursor.release() } if (dancing) Media.release() }
 
     property real idleX: 0
     property real idleY: 0

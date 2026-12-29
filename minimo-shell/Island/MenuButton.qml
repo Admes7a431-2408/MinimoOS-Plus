@@ -18,7 +18,11 @@ Item {
     property bool selfArmed: false     // armado interno (confirm: true)
     readonly property bool isArmed: armed || selfArmed
     property bool active: false        // estado "encendido": negro con icono blanco
+    property bool on: false            // accesos propios con estado: círculo claro y variante negativa del icono
+    property string iconSourceOn: ""   // variante del icono para el estado encendido (opcional)
+    readonly property bool lit: isArmed || active || on
     property string letter: ""         // accesos propios: inicial en lugar de icono
+    property string iconSource: ""     // accesos propios: archivo de icono copiado
     signal activated()
     property real lastFire: 0
 
@@ -34,7 +38,7 @@ Item {
         id: circle
         anchors.horizontalCenter: parent.horizontalCenter
         width: Theme.menuBtnCircle; height: Theme.menuBtnCircle; radius: Theme.menuBtnCircle / 2
-        color: (btn.isArmed || btn.active) ? Theme.fill : (mouse.containsMouse ? Theme.hover : Theme.surface)
+        color: btn.lit ? (btn.on && mouse.containsMouse ? Theme.fillHover : Theme.fill) : (mouse.containsMouse ? Theme.hover : Theme.surface)
         scale: (mouse.pressed && mouse.containsMouse) || btn.keyDown ? 0.92 : 1
         Rectangle {          // aro de foco por teclado (solo con foco)
             anchors.fill: parent; anchors.margins: -4; radius: width / 2
@@ -49,12 +53,22 @@ Item {
         Behavior on color { ColorAnimation { duration: Theme.durFast } }
         Behavior on scale { NumberAnimation { duration: Theme.durMicro; easing.type: Easing.OutQuad } }
         // Centrado óptico: iconos de línea suelen verse 1 px altos.
-        Icon { anchors.centerIn: parent; anchors.verticalCenterOffset: 1; name: btn.icon; visible: btn.letter === ""; size: Theme.iconMd; tone: (btn.isArmed || btn.active) ? "white" : "dark" }
+        Image {
+            id: customImg
+            anchors.centerIn: parent
+            visible: source !== "" && status === Image.Ready
+            source: btn.iconSourceOn !== "" && (Theme.dark ? btn.on : !btn.on) ? btn.iconSourceOn : btn.iconSource
+            width: Theme.iconMd + 4; height: Theme.iconMd + 4
+            sourceSize: Qt.size(width * 2, height * 2)
+            fillMode: Image.PreserveAspectFit
+            smooth: true; mipmap: true
+        }
+        Icon { anchors.centerIn: parent; anchors.verticalCenterOffset: 1; name: btn.icon; visible: !customImg.visible && btn.letter === ""; size: Theme.iconMd; tone: btn.lit ? "white" : "dark" }
         Text {
             anchors.centerIn: parent
-            visible: btn.letter !== ""
+            visible: !customImg.visible && btn.letter !== ""
             text: btn.letter
-            color: (btn.isArmed || btn.active) ? Theme.onAccent : Theme.textPrimary
+            color: btn.lit ? Theme.onAccent : Theme.textPrimary
             font.family: Theme.font; font.pixelSize: Theme.fontHeading; font.weight: Font.Medium
         }
     }
@@ -66,9 +80,9 @@ Item {
         elide: Text.ElideRight
         text: btn.isArmed ? I18n.tr("Confirmar") : btn.label
         // Al pasar el mouse la etiqueta se oscurece: queda claro qué botón se va a tocar.
-        color: (btn.isArmed || btn.active || mouse.containsMouse) ? Theme.textPrimary : Theme.textSecondary
+        color: (btn.lit || mouse.containsMouse) ? Theme.textPrimary : Theme.textSecondary
         Behavior on color { ColorAnimation { duration: Theme.durFast } }
-        font.family: Theme.font; font.pixelSize: Theme.fontTiny; font.weight: (btn.isArmed || btn.active) ? Font.DemiBold : Font.Normal
+        font.family: Theme.font; font.pixelSize: Theme.fontTiny; font.weight: btn.lit ? Font.DemiBold : Font.Normal
     }
 
     Timer { id: disarm; interval: 3000; onTriggered: btn.selfArmed = false }

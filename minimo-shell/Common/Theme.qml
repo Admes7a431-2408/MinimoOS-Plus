@@ -121,4 +121,40 @@ Singleton {
     readonly property int maxExpandedH: 900
     readonly property int topMargin: 8          // separación de la isla con el borde superior
     readonly property int compactPadX: 11       // margen lateral de la isla compacta (proporción previa)
+
+    // Sombra de paneles flotantes (los mismos valores que usa la isla)
+    readonly property real shadowBlur: 0.85
+    readonly property int shadowBlurMax: 20
+    readonly property int shadowOffsetY: 6
+
+    // Lanzador de aplicaciones (Launcher/Launcher.qml): todo valor de diseño del panel sale de acá.
+    readonly property int launcherW: 760
+    readonly property int launcherPad: 10             // margen interno de la tarjeta
+    readonly property int launcherCols: 5
+    readonly property int launcherRows: 3             // filas visibles de la cuadrícula (después, scroll)
+    readonly property int launcherCircle: 58          // círculo de hover/selección detrás del icono
+    readonly property int launcherIcon: 40            // icono de la app en la cuadrícula
+    readonly property int launcherLabelH: 16          // una línea de etiqueta
+    readonly property int launcherCellH: launcherCircle + space2 + launcherLabelH + space5
+    readonly property int launcherSearchH: controlH + 12
+    readonly property int launcherTabH: 32
+    readonly property int launcherTabPad: space5      // margen lateral de cada pestaña
+    readonly property int launcherFadeW: space6       // desvanecido de las pestañas que desbordan
+    readonly property int launcherFrequent: 10       // apps en la pestaña Frecuentes
+    readonly property int launcherResults: 7          // resultados máximos al buscar
+    readonly property int launcherRowH: 44            // fila del modo lista (resultados)
+    readonly property int launcherRowIcon: 28
+    readonly property int launcherFooterH: 28
+    readonly property int launcherEmptyH: 132         // pestaña sin apps
+    readonly property int launcherMenuW: 220          // menú contextual (clic derecho)
+    readonly property int launcherMenuRowH: 40
+    readonly property int launcherFavMark: 12         // pin de favorita
+    readonly property int launcherMaxH: 520           // alto reservado para no salirse de pantallas chicas
+    readonly property real launcherTopRatio: 0.22     // posición vertical de la tarjeta (fracción de la pantalla)
+    readonly property real launcherScaleFrom: 0.96    // escala inicial al abrir
+    readonly property real launcherPressScale: 0.92   // al pulsar (igual que MenuButton)
+    readonly property int launcherRing: 3             // aro de foco del buscador
+    readonly property real launcherBorderAlpha: 0.20
+    readonly property real launcherBorderFocusAlpha: 0.40
+    readonly property real launcherRingAlpha: 0.08
 }

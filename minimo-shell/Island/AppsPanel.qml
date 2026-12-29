@@ -12,9 +12,18 @@ import "../Character"
 Item {
     id: root
     property bool open: false
-    implicitHeight: col.implicitHeight + Theme.space8
+    property real nowTick: Date.now()
+    property bool clearArmed: false
+    implicitHeight: Math.min(col.implicitHeight + Theme.space8, Theme.maxExpandedH)
 
-    onOpenChanged: { menuFor = null; if (open) greetLater.restart() }
+    Timer { id: disarmClear; interval: 3000; onTriggered: root.clearArmed = false }
+
+    onOpenChanged: {
+        menuFor = null
+        clearArmed = false
+        disarmClear.stop()
+        if (open) { nowTick = Date.now(); greetLater.restart() }
+    }
 
     // Menú contextual (clic derecho): el de la propia app, dentro del panel. Uno a la vez.
     property var menuFor: null
@@ -90,8 +99,12 @@ Item {
             }
         }
 
-        Title { text: I18n.tr("En segundo plano") }
+        Title {
+            visible: root.items.length > 0 || Notifs.history.length === 0
+            text: I18n.tr("En segundo plano")
+        }
         Rectangle {
+            visible: root.items.length > 0 || Notifs.history.length === 0
             width: parent.width; radius: Theme.radiusPill - 2; color: Theme.surface
             height: (root.items.length === 0 ? empty.height : list.implicitHeight) + 8
             Behavior on height { NumberAnimation { duration: Theme.durFast + 100; easing.type: Easing.OutCubic } }
@@ -188,6 +201,250 @@ Item {
                                         text: I18n.tr("Cerrar"); color: Theme.textPrimary; font.family: Theme.font; font.pixelSize: Theme.fontLabel
                                     }
                                     MouseArea { id: qMa; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: root.quit(row.modelData) }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // Notificaciones: fijadas (actualizaciones, caché, críticas) arriba y recientes debajo.
+        Item { width: 1; height: 2 }
+        Item {
+            width: parent.width; height: 28
+            Row {
+                anchors.left: parent.left; anchors.leftMargin: 4
+                anchors.verticalCenter: parent.verticalCenter
+                spacing: 6
+                Text {
+                    text: I18n.tr("Notificaciones")
+                    color: Theme.textSecondary
+                    font.family: Theme.font; font.pixelSize: Theme.fontCaption; font.weight: Font.DemiBold
+                }
+                Text {
+                    visible: Notifs.unreadCount > 0
+                    text: "· " + Notifs.unreadCount
+                    color: Theme.textPrimary
+                    font.family: Theme.font; font.pixelSize: Theme.fontCaption; font.weight: Font.DemiBold
+                }
+            }
+            Row {
+                anchors.right: parent.right
+                anchors.verticalCenter: parent.verticalCenter
+                spacing: 6
+
+                // Botón "No molestar" (luna).
+                Rectangle {
+                    width: 26; height: 26; radius: 13
+                    color: Notifs.dnd ? Theme.fill : (dndMa.containsMouse ? Theme.hover : Theme.surface)
+                    Behavior on color { ColorAnimation { duration: Theme.durFast } }
+                    Icon {
+                        anchors.centerIn: parent
+                        name: "moon"; size: 13
+                        tone: Notifs.dnd ? "white" : "gray"
+                    }
+                    MouseArea {
+                        id: dndMa; anchors.fill: parent
+                        hoverEnabled: true; cursorShape: Qt.PointingHandCursor
+                        onClicked: Notifs.setDnd(!Notifs.dnd)
+                    }
+                }
+
+                // Marcar todas como leídas.
+                Rectangle {
+                    visible: Notifs.unreadCount > 0
+                    width: readLbl.implicitWidth + 18; height: 26; radius: 13
+                    color: readMa.containsMouse ? Theme.hover : Theme.surface
+                    Behavior on color { ColorAnimation { duration: Theme.durMicro } }
+                    Text {
+                        id: readLbl; anchors.centerIn: parent
+                        text: I18n.tr("Leídas")
+                        color: Theme.textPrimary
+                        font.family: Theme.font; font.pixelSize: Theme.fontTiny; font.weight: Font.Medium
+                    }
+                    MouseArea {
+                        id: readMa; anchors.fill: parent
+                        hoverEnabled: true; cursorShape: Qt.PointingHandCursor
+                        onClicked: Notifs.markAllRead()
+                    }
+                }
+
+                // Limpiar historial (2 toques para confirmar).
+                Rectangle {
+                    visible: Notifs.history.length > 0
+                    width: clrLbl.implicitWidth + 18; height: 26; radius: 13
+                    color: root.clearArmed ? Theme.fill : (clrMa.containsMouse ? Theme.hover : Theme.surface)
+                    Behavior on color { ColorAnimation { duration: Theme.durFast } }
+                    Text {
+                        id: clrLbl; anchors.centerIn: parent
+                        text: root.clearArmed ? I18n.tr("Confirmar") : I18n.tr("Limpiar")
+                        color: root.clearArmed ? Theme.onAccent : Theme.textPrimary
+                        font.family: Theme.font; font.pixelSize: Theme.fontTiny
+                        font.weight: root.clearArmed ? Font.DemiBold : Font.Medium
+                    }
+                    MouseArea {
+                        id: clrMa; anchors.fill: parent
+                        hoverEnabled: true; cursorShape: Qt.PointingHandCursor
+                        onClicked: {
+                            if (!root.clearArmed) { root.clearArmed = true; disarmClear.restart() }
+                            else { root.clearArmed = false; disarmClear.stop(); Notifs.clearHistory() }
+                        }
+                    }
+                }
+            }
+        }
+
+        Flickable {
+            id: notifFlick
+            width: parent.width
+            height: Math.min(Math.max(notifCol.implicitHeight, 48), 320)
+            contentHeight: notifCol.implicitHeight
+            clip: true
+            boundsBehavior: Flickable.StopAtBounds
+            interactive: contentHeight > height + 1
+
+            Column {
+                id: notifCol
+                width: notifFlick.width
+                spacing: 5
+
+                Rectangle {
+                    visible: Notifs.history.length === 0
+                    width: notifCol.width; height: 48; radius: Theme.radiusPill - 2
+                    color: Theme.surface
+                    Text {
+                        anchors.centerIn: parent
+                        text: Notifs.dnd ? I18n.tr("No molestar activado") : I18n.tr("Sin notificaciones recientes")
+                        color: Theme.textSecondary
+                        font.family: Theme.font; font.pixelSize: Theme.fontBody
+                    }
+                }
+
+                Repeater {
+                    model: Notifs.history
+                    delegate: Rectangle {
+                        id: nCard
+                        required property var modelData
+                        readonly property bool isUnread: !!modelData.unread || !!modelData.pinned
+                        width: notifCol.width
+                        height: Math.max(54, textCol.implicitHeight + 18)
+                        radius: 14
+                        color: nMa.containsMouse ? Theme.hover : Theme.surface
+                        border.width: modelData.pinned ? 1 : 0
+                        border.color: Theme.track
+                        Behavior on color { ColorAnimation { duration: Theme.durMicro } }
+
+                        Rectangle {
+                            id: nBadge
+                            x: 10; y: 12
+                            width: 30; height: 30; radius: 15
+                            color: Theme.field
+                            Image {
+                                anchors.centerIn: parent
+                                width: 18; height: 18; sourceSize: Qt.size(36, 36)
+                                source: nCard.modelData.icon || ""
+                                visible: status === Image.Ready
+                                asynchronous: true; smooth: true
+                            }
+                            Icon {
+                                anchors.centerIn: parent
+                                name: nCard.modelData.pinned ? "pin" : "info"
+                                size: 14; tone: "gray"
+                                visible: !nCard.modelData.icon
+                            }
+                        }
+
+                        // Punto sutil de no leída (o pin si es persistente).
+                        Rectangle {
+                            visible: nCard.modelData.unread && !nCard.modelData.pinned
+                            x: 34; y: 11; width: 6; height: 6; radius: 3
+                            color: Theme.fill
+                        }
+
+                        Column {
+                            id: textCol
+                            anchors.left: nBadge.right; anchors.leftMargin: 10
+                            anchors.right: nActs.left; anchors.rightMargin: 6
+                            anchors.verticalCenter: parent.verticalCenter
+                            spacing: 2
+
+                            Row {
+                                width: parent.width
+                                spacing: 6
+                                Icon {
+                                    visible: !!nCard.modelData.pinned
+                                    name: "pin"; size: 11; tone: "gray"
+                                    anchors.verticalCenter: parent.verticalCenter
+                                }
+                                Text {
+                                    text: nCard.modelData.appName
+                                    color: Theme.textSecondary
+                                    font.family: Theme.font; font.pixelSize: Theme.fontTiny; font.weight: Font.Medium
+                                    elide: Text.ElideRight
+                                    width: Math.min(implicitWidth, parent.width - 70)
+                                }
+                                Text {
+                                    text: "· " + Notifs.relativeTime(nCard.modelData.time, root.nowTick)
+                                    color: Theme.textSecondary; opacity: 0.75
+                                    font.family: Theme.font; font.pixelSize: Theme.fontTiny
+                                }
+                            }
+
+                            Text {
+                                width: parent.width; elide: Text.ElideRight
+                                text: nCard.modelData.summary || nCard.modelData.body
+                                color: Theme.textPrimary
+                                font.family: Theme.font; font.pixelSize: Theme.fontLabel
+                                font.weight: nCard.isUnread ? Font.DemiBold : Font.Normal
+                            }
+
+                            Text {
+                                visible: nCard.modelData.body !== "" && nCard.modelData.summary !== ""
+                                width: parent.width
+                                maximumLineCount: 2; wrapMode: Text.WordWrap; elide: Text.ElideRight
+                                text: nCard.modelData.body
+                                color: Theme.textSecondary
+                                font.family: Theme.font; font.pixelSize: Theme.fontTiny
+                            }
+                        }
+
+                        MouseArea {
+                            id: nMa
+                            anchors.fill: parent
+                            hoverEnabled: true; cursorShape: Qt.PointingHandCursor
+                            onClicked: Notifs.openHistory(nCard.modelData)
+                        }
+
+                        Row {
+                            id: nActs
+                            anchors.right: parent.right; anchors.rightMargin: 8
+                            anchors.top: parent.top; anchors.topMargin: 8
+                            spacing: 4
+
+                            Rectangle {
+                                visible: nCard.isUnread && (nMa.containsMouse || chkMa.containsMouse || delMa.containsMouse)
+                                width: 22; height: 22; radius: 11
+                                color: chkMa.containsMouse ? Theme.fill : Theme.field
+                                Behavior on color { ColorAnimation { duration: Theme.durMicro } }
+                                Icon { anchors.centerIn: parent; name: "check"; size: 11; tone: chkMa.containsMouse ? "white" : "gray" }
+                                MouseArea {
+                                    id: chkMa; anchors.fill: parent
+                                    hoverEnabled: true; cursorShape: Qt.PointingHandCursor
+                                    onClicked: Notifs.markRead(nCard.modelData.id)
+                                }
+                            }
+
+                            Rectangle {
+                                visible: nMa.containsMouse || chkMa.containsMouse || delMa.containsMouse
+                                width: 22; height: 22; radius: 11
+                                color: delMa.containsMouse ? Theme.field : "transparent"
+                                Behavior on color { ColorAnimation { duration: Theme.durMicro } }
+                                Icon { anchors.centerIn: parent; name: "dismiss"; size: 11; tone: "gray" }
+                                MouseArea {
+                                    id: delMa; anchors.fill: parent
+                                    hoverEnabled: true; cursorShape: Qt.PointingHandCursor
+                                    onClicked: Notifs.removeHistory(nCard.modelData.id)
                                 }
                             }
                         }

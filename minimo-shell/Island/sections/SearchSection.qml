@@ -19,7 +19,7 @@ Column {
     readonly property var results: Apps.search(query, 5)
     onResultsChanged: selected = 0
 
-    function launch(entry) { if (entry) { entry.execute(); root.launched() } }
+    function launch(entry) { if (entry) { Apps.launch(entry); root.launched() } }
 
     Rectangle {
         id: box

@@ -91,7 +91,7 @@ Item {
         // es false mientras el menú está oculto, y atarlo al padre lo dejaba en false para siempre.
         Reveal { step: 3; width: parent.width; height: pinned.implicitHeight
             visible: QuickItems.pinnedSliders.length + QuickItems.pinnedButtons.length > 0
-            PinnedSection { id: pinned; width: parent.width
+            PinnedSection { id: pinned; width: parent.width; active: root.open
                 onDone: root.done(); onDesktops: { desks.refresh(); root.page = "desks" }
                 onClipboard: root.showClipboard()
                 onNotes: root.page = "notes"

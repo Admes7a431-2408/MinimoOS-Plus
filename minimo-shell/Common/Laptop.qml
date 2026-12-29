@@ -27,6 +27,7 @@ Singleton {
     // Un aviso por ciclo de descarga: se rearman al enchufar.
     property bool warnedLow: false
     property bool warnedCritical: false
+    property bool wasPlugged: false
 
     property real level: -1                // OSD: nivel 0–1 (volumen/brillo) como barrita; -1 = sin barra
     function say(msg, kind, ms, lvl) {
@@ -68,12 +69,16 @@ Singleton {
         const prev = bat
         bat = b
         if (!b) { watcher.running = false; return }
-        if (b.status !== "Discharging") { warnedLow = false; warnedCritical = false }
-        if (prev && prev.status === "Discharging" && (b.status === "Charging" || b.status === "Full")) {
-            chargedAt = Date.now(); say(I18n.tr("Cargando · %1%", b.pct), "charging")
-        } else if (prev && prev.status !== "Discharging" && b.status === "Discharging") {
-            say(I18n.tr("Cargador desconectado · %1%", b.pct), "unplugged")
+        const plugged = b.status !== "Discharging"
+        if (plugged) { warnedLow = false; warnedCritical = false }
+        if (prev) {
+            if (!wasPlugged && plugged) {
+                chargedAt = Date.now(); say(I18n.tr("Cargando · %1%", b.pct), "charging")
+            } else if (wasPlugged && !plugged) {
+                say(I18n.tr("Cargador desconectado · %1%", b.pct), "unplugged")
+            }
         }
+        wasPlugged = plugged
         if (b.status === "Discharging") {
             if (b.pct <= 5 && !warnedCritical) { warnedCritical = true; warnedLow = true; say(I18n.tr("Batería crítica · %1% · enchufá el cargador", b.pct), "critical", 8000) }
             else if (b.pct <= 20 && !warnedLow) { warnedLow = true; say(I18n.tr("Batería baja · %1%", b.pct), "low", 6000) }

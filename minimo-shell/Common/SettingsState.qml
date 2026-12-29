@@ -13,6 +13,11 @@ Singleton {
     property bool open: false
     // Selector de archivos abierto: mantiene Ajustes cargado (oculto) para no matar zenity.
     property int pickers: 0
+    // Selector de fondos del Workshop (diálogo flotante dentro de Ajustes) y su lista: [{ title, path, preview, kind }].
+    property bool workshopOpen: false
+    property var workshop: []
+    property int workshopSkipped: 0
+    onOpenChanged: if (!open) workshopOpen = false
     property string section: "personalizacion"   // "personalizacion" | "pantalla" | "atajos" | "minimo"
     function toggle() { open = !open }
     function show() { open = true }

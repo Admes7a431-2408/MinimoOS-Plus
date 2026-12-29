@@ -8,7 +8,7 @@ import Quickshell.Io
 // Canal para disparar reacciones del personaje y mostrar la isla desde afuera:
 //   qs -p ~/Proyectos/minimo-os/minimo-shell ipc call character react giggle
 //   qs -p ~/Proyectos/minimo-os/minimo-shell ipc call character list | look 0.9 0 | sleep | wake
-//   qs -p ~/Proyectos/minimo-os/minimo-shell ipc call island reveal|dismiss|open|close
+//   qs -p ~/Proyectos/minimo-os/minimo-shell ipc call island reveal|dismiss|open|close|toggle
 Singleton {
     id: root
     signal react(string name)
@@ -43,6 +43,7 @@ Singleton {
         function reveal(): void { root.islandCommand("show") }
         function dismiss(): void { root.islandCommand("hide") }
         function open(): void { root.islandCommand("open") }
+        function toggle(): void { root.islandCommand("toggle") }
         function close(): void { root.islandCommand("close") }
         function status(): void { root.islandCommand("status") }
         function apps(): void { root.islandCommand("apps") }
