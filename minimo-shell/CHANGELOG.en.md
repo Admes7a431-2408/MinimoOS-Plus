@@ -4,6 +4,15 @@ Each version is split into **New features**, **Fixes** and **Optimizations**.
 Shown in Settings › Updates. The Spanish file (CHANGELOG.md) is the reference. When publishing a release, update
 `minimo-shell/VERSION` and create a tag matching `V.x.y.z` (e.g. `V.0.1.0`, `V.0.4.3`).
 
+## V.0.2.0 — 2026-12-29
+
+### New features
+- Core **Widgets** foundation: centralized state (`WidgetsState`), atomic persistence in `~/.config/minimo-os/widgets.json`, and IPC (`widgets`).
+- `WidgetHost` overlay on `WlrLayer.Bottom` with configurable zones (`top-left`, `top-right`, `bottom-left`, `bottom-right`, `center-dock`).
+- Working **Clock** widget prototype (`ClockWidget.qml`) powered by `SystemClock` (lightweight, zero subprocesses) with configurable 24 h format, seconds, and date.
+- New 7th **Widgets** category in Settings (below **Display**) featuring an honest catalog distinguishing the *Implemented* prototype (`Clock`) from the 7 *Planned* widgets.
+- Unit tests for pure widget state/catalog logic (`tests/widgets.test.js`).
+
 ## V.0.1.0 — 2026-12-29
 
 ### New features

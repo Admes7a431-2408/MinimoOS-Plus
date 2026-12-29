@@ -9,6 +9,7 @@ import "Launcher"
 import "Settings"
 import "Monitor"
 import "Overview"
+import "Widgets"
 import "Common"
 
 // Minimo OS shell root: fondo de pantalla e isla por monitor.
@@ -54,4 +55,5 @@ ShellRoot {
         }
     }
     Overview {}
+    WidgetHost {}
 }

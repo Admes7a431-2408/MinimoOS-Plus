@@ -34,6 +34,7 @@ PanelWindow {
     readonly property var sections: [
         { id: "personalizacion", label: I18n.tr("Personalización"), icon: "brush" },
         { id: "pantalla", label: I18n.tr("Pantalla"), icon: "display" },
+        { id: "widgets", label: I18n.tr("Widgets"), icon: "apps" },
         { id: "atajos", label: I18n.tr("Atajos"), icon: "keyboard" },
         { id: "gestos", label: I18n.tr("Gestos"), icon: "gesture" },
         { id: "actualizaciones", label: I18n.tr("Actualizaciones"), icon: "update" },
@@ -122,7 +123,7 @@ PanelWindow {
             Text {
                 id: heading
                 x: Theme.space6 + Theme.space3; y: Theme.space6 + 2
-                text: SettingsState.section === "pantalla" ? I18n.tr("Pantalla") : SettingsState.section === "atajos" ? I18n.tr("Atajos de teclado") : SettingsState.section === "gestos" ? I18n.tr("Gestos de la isla dinámica") : SettingsState.section === "actualizaciones" ? I18n.tr("Actualizaciones") : SettingsState.section === "minimo" ? I18n.tr("Acerca de") : I18n.tr("Personalización")
+                text: SettingsState.section === "pantalla" ? I18n.tr("Pantalla") : SettingsState.section === "widgets" ? I18n.tr("Widgets") : SettingsState.section === "atajos" ? I18n.tr("Atajos de teclado") : SettingsState.section === "gestos" ? I18n.tr("Gestos de la isla dinámica") : SettingsState.section === "actualizaciones" ? I18n.tr("Actualizaciones") : SettingsState.section === "minimo" ? I18n.tr("Acerca de") : I18n.tr("Personalización")
                 color: Theme.textPrimary; font.family: Theme.font; font.pixelSize: Theme.fontTitle - 4; font.weight: Font.DemiBold
             }
             Flickable {
@@ -130,7 +131,7 @@ PanelWindow {
                 anchors.top: heading.bottom; anchors.topMargin: 18
                 anchors.left: parent.left; anchors.right: parent.right; anchors.bottom: parent.bottom
                 anchors.leftMargin: Theme.space6 + Theme.space3; anchors.rightMargin: Theme.space6 + Theme.space3
-                contentHeight: (SettingsState.section === "pantalla" ? display.implicitHeight : SettingsState.section === "atajos" ? (shortcuts.item ? shortcuts.item.implicitHeight : 0) : SettingsState.section === "gestos" ? (gestures.item ? gestures.item.implicitHeight : 0) : SettingsState.section === "actualizaciones" ? (updates.item ? updates.item.implicitHeight : 0) : SettingsState.section === "minimo" ? (about.item ? about.item.implicitHeight : 0) : personal.implicitHeight) + Theme.space8
+                contentHeight: (SettingsState.section === "pantalla" ? display.implicitHeight : SettingsState.section === "widgets" ? (widgetsPage.item ? widgetsPage.item.implicitHeight : 0) : SettingsState.section === "atajos" ? (shortcuts.item ? shortcuts.item.implicitHeight : 0) : SettingsState.section === "gestos" ? (gestures.item ? gestures.item.implicitHeight : 0) : SettingsState.section === "actualizaciones" ? (updates.item ? updates.item.implicitHeight : 0) : SettingsState.section === "minimo" ? (about.item ? about.item.implicitHeight : 0) : personal.implicitHeight) + Theme.space8
                 interactive: contentHeight > height
                 clip: true
                 boundsBehavior: Flickable.StopAtBounds
@@ -197,6 +198,16 @@ PanelWindow {
                     active: win.open && SettingsState.section === "gestos"
                     visible: active
                     sourceComponent: GesturesPage { width: gestures.width }
+                }
+                Loader {
+                    id: widgetsPage
+                    width: flick.width
+                    active: win.open && SettingsState.section === "widgets"
+                    visible: active
+                    sourceComponent: WidgetsPage {
+                        width: widgetsPage.width
+                        shown: widgetsPage.active && win.open
+                    }
                 }
             }
         }

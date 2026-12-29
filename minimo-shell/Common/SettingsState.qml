@@ -18,7 +18,7 @@ Singleton {
     property var workshop: []
     property int workshopSkipped: 0
     onOpenChanged: if (!open) workshopOpen = false
-    property string section: "personalizacion"   // "personalizacion" | "pantalla" | "atajos" | "minimo"
+    property string section: "personalizacion"   // "personalizacion" | "pantalla" | "widgets" | "atajos" | "gestos" | "actualizaciones" | "minimo"
     function toggle() { open = !open }
     function show() { open = true }
     function hide() { open = false }

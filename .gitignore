@@ -7,3 +7,4 @@ __pycache__/
 .env*
 state.json
 clip-pins.json
+widgets.json
