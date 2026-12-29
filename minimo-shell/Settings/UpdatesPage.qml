@@ -42,6 +42,10 @@ Column {
 
     Timer { id: copiedTimer; interval: 1800; onTriggered: root.copiedCmd = false }
 
+    function versionLabel(v) {
+        const s = String(v || "").trim()
+        return /^[vV]\.?\d/.test(s) ? s : I18n.tr("Versión %1", s)
+    }
     function when(t) { return t ? Qt.formatDateTime(new Date(t), "dd/MM/yyyy HH:mm") : I18n.tr("nunca") }
     function minimoText() {
         switch (Updates.state) {
@@ -103,7 +107,7 @@ Column {
                 id: head
                 anchors.left: parent.left; anchors.right: btn.left; anchors.rightMargin: 12
                 spacing: 2
-                Text { width: parent.width; wrapMode: Text.WordWrap; text: root.version ? I18n.tr("Minimo OS %1", root.version) : "Minimo OS"; color: Theme.textPrimary; font.family: Theme.font; font.pixelSize: Theme.fontTitle; font.weight: Font.DemiBold }
+                Text { width: parent.width; wrapMode: Text.WordWrap; text: root.version ? I18n.tr("MinimoOS+ %1", root.version) : "MinimoOS+"; color: Theme.textPrimary; font.family: Theme.font; font.pixelSize: Theme.fontTitle; font.weight: Font.DemiBold }
                 Text { width: parent.width; wrapMode: Text.WordWrap; text: root.minimoText(); color: Theme.textPrimary; font.family: Theme.font; font.pixelSize: Theme.fontBody }
             }
             PillButton {
@@ -130,7 +134,7 @@ Column {
                 id: rv
                 required property var modelData
                 width: parent.width; spacing: Theme.space1
-                Text { visible: root.remoteNotes.length > 1; width: parent.width; text: I18n.tr("Versión %1", rv.modelData.version); color: Theme.textPrimary; font.family: Theme.font; font.pixelSize: Theme.fontLabel; font.weight: Font.DemiBold; topPadding: 6 }
+                Text { visible: root.remoteNotes.length > 1; width: parent.width; text: root.versionLabel(rv.modelData.version); color: Theme.textPrimary; font.family: Theme.font; font.pixelSize: Theme.fontLabel; font.weight: Font.DemiBold; topPadding: 6 }
                 Repeater {
                     model: rv.modelData.sections
                     delegate: Column {
@@ -230,7 +234,7 @@ Column {
             required property var modelData
             Text {
                 width: parent.width; wrapMode: Text.WordWrap
-                text: rel.modelData.next ? I18n.tr("Próxima versión (sin publicar)") : I18n.tr("Versión %1", rel.modelData.version) + (rel.modelData.date ? " · " + rel.modelData.date : "")
+                text: rel.modelData.next ? I18n.tr("Próxima versión (sin publicar)") : root.versionLabel(rel.modelData.version) + (rel.modelData.date ? " · " + rel.modelData.date : "")
                 color: Theme.textPrimary; font.family: Theme.font; font.pixelSize: Theme.fontClock; font.weight: Font.DemiBold
             }
             Repeater {

@@ -5,14 +5,14 @@
 # Uso:  ./install.sh [--dry-run] [--yes] [--preview] [--no-greeter] [--update]
 #   --update: actualización desde Ajustes › Actualizaciones (sin preguntas; no toca la
 #   pantalla de inicio, opcionales ni Helium; no reinicia la shell ni la PC)
-#   o:  curl -fsSL https://raw.githubusercontent.com/Diegolede/minimo-os/main/install.sh | bash
+#   o:  curl -fsSL https://raw.githubusercontent.com/Admes7a431-2408/MinimoOS-Plus/minimoos-plus/install.sh | bash
 #       (con opciones: ... | bash -s -- --dry-run)
 # Si no se ejecuta desde una copia del repo, lo clona en ~/Proyectos/minimo-os y se
 # vuelve a ejecutar desde ahí. Las preguntas se leen de /dev/tty (funciona con tubería).
 # Es idempotente: se puede volver a correr sin romper nada.
 set -euo pipefail
 
-REPO_SLUG="Diegolede/minimo-os"
+REPO_SLUG="Admes7a431-2408/MinimoOS-Plus"
 REPO_URL="https://github.com/$REPO_SLUG.git"
 DEST="$HOME/Proyectos/minimo-os"
 TS=$(date +%Y%m%d-%H%M%S)
@@ -231,7 +231,7 @@ PKGS=(
     networkmanager                                             # Wi-Fi en la isla (nmcli)
     wl-clipboard cliphist                                      # historial del portapapeles
     gnome-keyring                                              # llavero (se desbloquea al iniciar sesión)
-    python lua                                                 # scripts de la shell (cursor, estado, escritorios, atajos)
+    python python-psutil lua                                   # scripts de la shell (cursor, estado, monitor, escritorios, atajos)
     git
 )
 OPTIONAL=(fuzzel github-cli pacman-contrib)   # pacman-contrib: checkupdates (Ajustes › Actualizaciones)

@@ -86,9 +86,9 @@ Singleton {
     }
     signal reordered()
     Process { id: reorderProc; onExited: { Hyprland.refreshWorkspaces(); Hyprland.refreshToplevels(); root.reordered() } }
-    // Sin huecos forzados: un escritorio vacío solo desaparece si no hay ninguno con
-    // ventanas (ni el activo) a su derecha. keep-ws.py marca persistentes los ids bajo ese
-    // límite; las ventanas nunca cambian de número. Solo por eventos, una ejecución por ráfaga.
+    // Escritorios por monitor sin huecos fantasma: keep-ws.py limpia persistent=false en los
+    // escritorios vacíos y no activos (Hyprland conserva los ocupados/activos) para evitar
+    // puntos fantasma entre monitores. Solo por eventos, una ejecución por ráfaga.
     Connections {
         target: Hyprland
         function onRawEvent(ev) {

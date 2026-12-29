@@ -7,7 +7,12 @@ var MIN_MANUAL = 60 * 1000              // entre dos comprobaciones manuales
 var AUTO_EVERY = 24 * 3600 * 1000       // comprobación automática (si está activada)
 var AUTO_FIRST = 2 * 60 * 1000          // no comprobar en el arranque mismo
 
-// "## 1.1.0 — 2026-10-16" / "## Próxima versión"; "### Título"; "- punto".
+// Normaliza un identificador de versión quitando el prefijo opcional v/V y punto ("V.0.4.3", "V0.4.3" → "0.4.3").
+function normVersion(v) {
+    return String(v || "").trim().replace(/^[vV]\.?/, "")
+}
+
+// "## 1.1.0 — 2026-10-16" / "## V.0.4.3 — 2026-12-29" / "## Próxima versión"; "### Título"; "- punto".
 // → [{ version, date, next, sections: [{ title, items: [string] }] }]
 function parseChangelog(md) {
     var out = [], cur = null, sec = null
@@ -18,7 +23,7 @@ function parseChangelog(md) {
         var h3 = l.match(/^###\s+(.+?)\s*$/)
         var li = l.match(/^\s*[-*]\s+(.+?)\s*$/)
         if (h2 && !h3) {
-            var m = h2[1].match(/^v?(\d+\.\d+(?:\.\d+)?(?:[ -]?(?:alpha|beta|rc)\d*)?)\s*(?:[—–-]\s*(\d{4}-\d{2}-\d{2}))?/)
+            var m = h2[1].match(/^(?:[vV]\.?)?(\d+\.\d+(?:\.\d+)?(?:[ -]?(?:alpha|beta|rc)\d*)?)\s*(?:[—–-]\s*(\d{4}-\d{2}-\d{2}))?/)
             cur = { version: m ? m[1] : h2[1], date: m && m[2] ? m[2] : "", next: !m, sections: [] }
             sec = null
             out.push(cur)
@@ -56,9 +61,9 @@ function sane(s) { return STATES.indexOf(s) >= 0 ? s : "unknown" }
 // aparece, solo la primera (la más nueva), para no repetir el historial completo.
 function newerNotes(remote, installed) {
     var v = parseChangelog(remote).filter(function (x) { return !x.next })
-    var cur = String(installed || "").trim(), out = []
+    var cur = normVersion(installed), out = []
     for (var i = 0; i < v.length; i++) {
-        if (v[i].version === cur) return out
+        if (normVersion(v[i].version) === cur) return out
         out.push(v[i])
     }
     return v.slice(0, 1)
@@ -68,7 +73,7 @@ function newerNotes(remote, installed) {
 // (p. ej. después de actualizar): "disponible" no puede quedar pegado.
 function stale(saved, installed) {
     if (!saved || !saved.version || !installed) return false
-    return String(saved.version).trim() !== String(installed).trim()
+    return normVersion(saved.version) !== normVersion(installed)
 }
 
 // Líneas "@@..." de scripts/update-run.sh e install.sh --update.

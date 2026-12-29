@@ -37,7 +37,7 @@ PanelWindow {
         { id: "atajos", label: I18n.tr("Atajos"), icon: "keyboard" },
         { id: "gestos", label: I18n.tr("Gestos"), icon: "gesture" },
         { id: "actualizaciones", label: I18n.tr("Actualizaciones"), icon: "update" },
-        { id: "minimo", label: "Minimo OS", icon: "info" }
+        { id: "minimo", label: "MinimoOS+", icon: "info" }
     ]
 
     // Velo + clic afuera cierra.
@@ -131,6 +131,7 @@ PanelWindow {
                 anchors.left: parent.left; anchors.right: parent.right; anchors.bottom: parent.bottom
                 anchors.leftMargin: Theme.space6 + Theme.space3; anchors.rightMargin: Theme.space6 + Theme.space3
                 contentHeight: (SettingsState.section === "pantalla" ? display.implicitHeight : SettingsState.section === "atajos" ? (shortcuts.item ? shortcuts.item.implicitHeight : 0) : SettingsState.section === "gestos" ? (gestures.item ? gestures.item.implicitHeight : 0) : SettingsState.section === "actualizaciones" ? (updates.item ? updates.item.implicitHeight : 0) : SettingsState.section === "minimo" ? (about.item ? about.item.implicitHeight : 0) : personal.implicitHeight) + Theme.space8
+                interactive: contentHeight > height
                 clip: true
                 boundsBehavior: Flickable.StopAtBounds
                 // Conserva el scroll por sección al volver; refresca pantallas al mostrarlas.

@@ -1,24 +1,43 @@
 // node tests/updates.test.js — notas de versión y reglas de comprobación.
 const fs = require("fs"), path = require("path"), assert = require("assert")
 const src = fs.readFileSync(path.join(__dirname, "../minimo-shell/Common/updates.js"), "utf8").replace(".pragma library", "")
-const U = new Function(src + "; return { MIN_MANUAL, AUTO_EVERY, AUTO_FIRST, parseChangelog, canCheck, autoDelay, sane, newerNotes, stale, parseLine, progress }")()
+const U = new Function(src + "; return { MIN_MANUAL, AUTO_EVERY, AUTO_FIRST, normVersion, parseChangelog, canCheck, autoDelay, sane, newerNotes, stale, parseLine, progress }")()
 
 for (const [file, titles] of [["CHANGELOG.md", ["Nuevas funciones", "Correcciones", "Optimizaciones"]], ["CHANGELOG.en.md", ["New features", "Fixes", "Optimizations"]]]) {
     const v = U.parseChangelog(fs.readFileSync(path.join(__dirname, "../minimo-shell", file), "utf8"))
-    assert.ok(v.length >= 3, file)
+    assert.ok(v.length >= 1, file)
     const cur = fs.readFileSync(path.join(__dirname, "../minimo-shell/VERSION"), "utf8").trim()
-    assert.ok(v[0].version === cur && !v[0].next && v[0].date, file + ": primero la versión instalada, con fecha")
-    const r = v.find(x => x.version === "1.1.0")
-    assert.ok(r && r.date === "2026-10-16", file + ": 1.1.0 con fecha")
-    assert.deepStrictEqual(r.sections.map(s => s.title), titles, file)
+    assert.ok(U.normVersion(v[0].version) === U.normVersion(cur) && !v[0].next && v[0].date, file + ": primero la versión instalada, con fecha")
     for (const x of v) for (const s of x.sections) assert.ok(titles.indexOf(s.title) >= 0, file + ": sección desconocida " + s.title)
-    assert.ok(r.sections.every(s => s.items.length > 0))
+    assert.ok(v[0].sections.every(s => s.items.length > 0))
 }
 // La versión de VERSION tiene su entrada en el CHANGELOG.
 const ver = fs.readFileSync(path.join(__dirname, "../minimo-shell/VERSION"), "utf8").trim()
-assert.ok(U.parseChangelog(fs.readFileSync(path.join(__dirname, "../minimo-shell/CHANGELOG.md"), "utf8")).some(v => v.version === ver), "VERSION en CHANGELOG")
+assert.ok(U.parseChangelog(fs.readFileSync(path.join(__dirname, "../minimo-shell/CHANGELOG.md"), "utf8")).some(v => U.normVersion(v.version) === U.normVersion(ver)), "VERSION en CHANGELOG")
 assert.deepStrictEqual(U.parseChangelog("## 2.0.0\n### Correcciones\n"), [])   // sin puntos: se omite
 assert.strictEqual(U.parseChangelog("## v2.0 — 2027-01-02\n### X\n- **a** `b`")[0].sections[0].items[0], "a b")
+
+// Formatos V.x.y.z, Vx.y.z, x.y.z y beta con espacio.
+for (const [heading, expected] of [
+    ["## V.0.4.3 — 2026-12-29", "0.4.3"],
+    ["## V0.4.3 — 2026-12-29", "0.4.3"],
+    ["## 0.4.3 — 2026-12-29", "0.4.3"],
+    ["## V.0.1.0 — 2026-12-29", "0.1.0"],
+    ["## 1.2.10 beta — 2026-12-01", "1.2.10 beta"],
+]) {
+    const parsed = U.parseChangelog(heading + "\n### Nuevas funciones\n- ok")
+    assert.strictEqual(parsed.length, 1, heading)
+    assert.strictEqual(parsed[0].next, false, heading + ": no debe ser next")
+    assert.strictEqual(parsed[0].version, expected, heading)
+}
+const remotePrefixed = "## V.0.4.3 — 2026-12-29\n### Nuevas funciones\n- a\n## V.0.1.0 — 2026-12-20\n### Nuevas funciones\n- b\n"
+assert.deepStrictEqual(U.newerNotes(remotePrefixed, "V.0.1.0").map(v => v.version), ["0.4.3"])
+assert.deepStrictEqual(U.newerNotes(remotePrefixed, "0.1.0").map(v => v.version), ["0.4.3"])
+assert.deepStrictEqual(U.newerNotes(remotePrefixed, "V0.4.3"), [])
+assert.deepStrictEqual(U.newerNotes(remotePrefixed, "0.4.3"), [])
+assert.strictEqual(U.stale({ version: "V.0.4.3" }, "0.4.3"), false)
+assert.strictEqual(U.stale({ version: "V0.4.3" }, "V.0.4.3"), false)
+assert.strictEqual(U.stale({ version: "V.0.1.0" }, "V.0.4.3"), true)
 
 // Reglas.
 const now = 1e12

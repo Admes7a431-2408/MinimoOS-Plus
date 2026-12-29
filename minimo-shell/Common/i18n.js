@@ -103,7 +103,7 @@ var en = {
     "Para comprobarlo hace falta checkupdates (paquete pacman-contrib).": "Checking needs checkupdates (pacman-contrib package).",
     "Se instalan con «sudo pacman -Syu» en una terminal.": "Install them with “sudo pacman -Syu” in a terminal.",
     "Se comprueba con «Comprobar ahora».": "Checked with “Check now”.",
-    "Minimo OS %1": "Minimo OS %1",
+    "MinimoOS+ %1": "MinimoOS+ %1",
     "Comprobar ahora": "Check now",
     "Última comprobación: %1": "Last checked: %1",
     "Para actualizar, ejecutá en una terminal:": "To update, run this in a terminal:",
@@ -277,7 +277,7 @@ var en = {
     "Mantener": "Keep",
     "Memoria": "Memory",
     "Menú de la isla": "Island menu",
-    "Minimo OS es una configuración minimalista de Hyprland: una isla flotante y un personaje feliz. Nada más de lo necesario.": "Minimo OS is a minimalist Hyprland setup: a floating island and a happy character. Nothing more than needed.",
+    "Un escritorio Hyprland minimalista llevado más allá: más control, mejor flujo y herramientas integradas.": "A minimalist Hyprland desktop taken further: more control, smoother flow, and built-in tools.",
     "Monitores": "Displays",
     "Mouse": "Mouse",
     "Navegador": "Browser",
@@ -346,7 +346,7 @@ var en = {
     "Cambia solo de fondo cada cierto tiempo, entre los videos y escenas que ya tienes en el Workshop.": "Switches wallpaper on its own every so often, among the videos and scenes you already have in the Workshop.",
     "Cambiar cada": "Change every",
     "Volumen": "Volume",
-    "© 2026 Diego Ledesma (TRN1). Licencia MIT.": "© 2026 Diego Ledesma (TRN1). MIT License.",
+    "© 2026 byAdmes. Licencia MIT.": "© 2026 byAdmes. MIT License.",
     "¿Mantener esta configuración?": "Keep this configuration?",
 }
 

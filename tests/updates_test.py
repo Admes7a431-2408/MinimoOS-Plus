@@ -98,6 +98,14 @@ if not has:
     s = run(shell, "--system", env=nopath)["system"]
     case("sin checkupdates → unknown (no se informa «al día»)", s["state"] == "unknown" and s["reason"] == "no-checkupdates")
 
+# VERSION_RE: formatos V.x.y.z, Vx.y.z, x.y.z y beta con espacio.
+import importlib.util
+_spec = importlib.util.spec_from_file_location("updates_mod", SCRIPT)
+_mod = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(_mod)
+for _v in ("V.0.4.3", "V0.4.3", "0.4.3", "V.0.1.0", "1.2.10 beta"):
+    case(f"VERSION_RE acepta {_v!r}", bool(_mod.VERSION_RE.fullmatch(_v)))
+
 bad = [n for n, c in results if not c]
 assert not bad, bad
 print(f"updates: {len(results)} casos OK")

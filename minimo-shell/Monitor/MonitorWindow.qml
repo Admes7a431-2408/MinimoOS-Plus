@@ -375,7 +375,7 @@ PanelWindow {
                     anchors.fill: parent
                     hoverEnabled: true
                     cursorShape: Qt.PointingHandCursor
-                    onClicked: Quickshell.execDetached(["kitty", "-e", "btop"])
+                    onClicked: Quickshell.execDetached(["ghostty", "-e", "btop"])
                 }
             }
 

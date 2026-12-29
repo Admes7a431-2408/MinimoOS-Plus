@@ -6,10 +6,10 @@ import Quickshell.Io
 import "../Common"
 import "../Character"
 
-// Acerca de Minimo OS: personaje, versión, descripción, autoría y licencia.
+// Acerca de MinimoOS+: personaje, versión, descripción, autoría y licencia.
 Column {
     id: root
-    spacing: 18
+    spacing: 14
     property bool shown: false
     property string version: ""
     property string hyprVersion: ""
@@ -35,18 +35,18 @@ Column {
         stdout: StdioCollector { onStreamFinished: { const m = text.match(/Quickshell\s+([\d.]+)/); root.qsVersion = m ? m[1] : "" } }
     }
 
-    Item { width: 1; height: 8 }
+    Item { width: 1; height: 2 }
     Item {
         anchors.horizontalCenter: parent.horizontalCenter
-        width: 96; height: 104
-        Character { id: chr; size: 88; anchors.centerIn: parent; active: root.shown && DisplayState.characterAnimated
+        width: 92; height: 94
+        Character { id: chr; size: 84; anchors.centerIn: parent; active: root.shown && DisplayState.characterAnimated
             MouseArea { anchors.fill: parent; anchors.margins: -4; cursorShape: Qt.PointingHandCursor; onClicked: m => chr.clicked((m.x - width / 2) / (width / 2)) } }
     }
     Column {
         anchors.horizontalCenter: parent.horizontalCenter
         spacing: Theme.space1
-        Text { anchors.horizontalCenter: parent.horizontalCenter; text: "Minimo OS"; color: Theme.textPrimary; font.family: Theme.font; font.pixelSize: Theme.fontTitle + 2; font.weight: Font.Bold }
-        Text { anchors.horizontalCenter: parent.horizontalCenter; text: root.version ? I18n.tr("Versión %1", root.version) : ""; color: Theme.textSecondary; font.family: Theme.font; font.pixelSize: Theme.fontLabel }
+        Text { anchors.horizontalCenter: parent.horizontalCenter; text: "MinimoOS+"; color: Theme.textPrimary; font.family: Theme.font; font.pixelSize: Theme.fontTitle + 2; font.weight: Font.Bold }
+        Text { anchors.horizontalCenter: parent.horizontalCenter; text: root.version ? (/^[vV]\.?\d/.test(root.version) ? root.version : I18n.tr("Versión %1", root.version)) : ""; color: Theme.textSecondary; font.family: Theme.font; font.pixelSize: Theme.fontLabel }
     }
     Text {
         width: Math.min(parent.width, 440)
@@ -54,13 +54,13 @@ Column {
         horizontalAlignment: Text.AlignHCenter
         wrapMode: Text.WordWrap
         lineHeight: 1.25
-        text: I18n.tr("Minimo OS es una configuración minimalista de Hyprland: una isla flotante y un personaje feliz. Nada más de lo necesario.")
+        text: I18n.tr("Un escritorio Hyprland minimalista llevado más allá: más control, mejor flujo y herramientas integradas.")
         color: Theme.textPrimary; font.family: Theme.font; font.pixelSize: Theme.fontBody
     }
     PillButton {
         anchors.horizontalCenter: parent.horizontalCenter
         icon: "external"; text: I18n.tr("Ver en GitHub")
-        onClicked: Quickshell.execDetached(["xdg-open", "https://github.com/Diegolede/minimo-os"])
+        onClicked: Quickshell.execDetached(["xdg-open", "https://github.com/Admes7a431-2408/MinimoOS-Plus"])
     }
 
     Rectangle {
@@ -74,7 +74,7 @@ Column {
             y: 4
             Repeater {
                 model: [
-                    { k: I18n.tr("Creado por"), v: "TRN1 (Diego Ledesma)" },
+                    { k: I18n.tr("Creado por"), v: "byAdmes" },
                     { k: "Hyprland", v: root.hyprVersion || "—" },
                     { k: "Quickshell", v: root.qsVersion || "—" },
                     { k: I18n.tr("Licencia"), v: "MIT" }
@@ -82,7 +82,7 @@ Column {
                 delegate: Item {
                     required property var modelData
                     required property int index
-                    width: info.width; height: 44
+                    width: info.width; height: 40
                     Text { x: Theme.padSection; anchors.verticalCenter: parent.verticalCenter; text: modelData.k; color: Theme.textPrimary; font.family: Theme.font; font.pixelSize: Theme.fontLabel }
                     Text { anchors.right: parent.right; anchors.rightMargin: Theme.padSection; anchors.verticalCenter: parent.verticalCenter; text: modelData.v; color: Theme.textSecondary; font.family: Theme.font; font.pixelSize: Theme.fontLabel }
                     Rectangle { visible: index > 0; x: Theme.padSection; width: parent.width - Theme.padSection * 2; height: 1; color: Theme.track }
@@ -92,7 +92,7 @@ Column {
     }
     Text {
         anchors.horizontalCenter: parent.horizontalCenter
-        text: I18n.tr("© 2026 Diego Ledesma (TRN1). Licencia MIT.")
+        text: I18n.tr("© 2026 byAdmes. Licencia MIT.")
         color: Theme.textSecondary; font.family: Theme.font; font.pixelSize: Theme.fontTiny
     }
 }

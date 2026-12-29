@@ -17,8 +17,8 @@ Estados: uptodate | available | offline | error | unknown.
 import json, os, re, shlex, shutil, subprocess, sys, urllib.request
 
 TIMEOUT = 15
-# "1.2.1", "1.2.1 beta", "1.3.0-rc1": número de versión legible (sin saltos de línea ni basura).
-VERSION_RE = re.compile(r"[0-9][0-9A-Za-z.+-]{0,30}(?: [0-9A-Za-z.+-]{1,15})?")
+# "1.2.1", "1.2.1 beta", "1.3.0-rc1", "V.0.4.3", "V0.4.3": número de versión legible (sin saltos de línea ni basura).
+VERSION_RE = re.compile(r"(?:[Vv]\.?)?[0-9][0-9A-Za-z.+-]{0,30}(?: [0-9A-Za-z.+-]{1,15})?")
 CACHE = os.path.join(os.environ.get("XDG_CACHE_HOME") or os.path.expanduser("~/.cache"), "minimo-os")
 
 
