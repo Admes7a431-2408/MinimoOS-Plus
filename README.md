@@ -84,7 +84,7 @@ en lugar de hacer sondeos periódicos y pausa sus animaciones durante la inactiv
 
 ### Escritorio
 
-- Lanzador de aplicaciones navegable con el teclado (`Super + B`).
+- Lanzador de aplicaciones (`Super + Espacio`): buscador y, con el campo vacío, cuadrícula por pestañas (Favoritas, Frecuentes, Todas y categorías). Clic derecho en una app: agregar a favoritas.
 - Vista de ventanas estilo Exposé (`Super + Tab`).
 - Reproductor con carátula circular que gira mientras suena la música.
 - Fondos de pantalla, incluido fondo animado (video o GIF) que se pausa con ventanas encima o en inactividad.
@@ -213,7 +213,7 @@ pantalla de inicio está activa, el script indica cómo volver al gestor anterio
 | Atajo | Acción |
 |---|---|
 | `Super + T` | Terminal (Ghostty) |
-| `Super + B` | Lanzador de aplicaciones |
+| `Super + Espacio` | Lanzador de aplicaciones |
 | `Super + Espacio` | fuzzel (opcional) |
 | `Super + X` | Abrir la isla |
 | `Super + V` | Historial del portapapeles |

@@ -31,8 +31,13 @@ Shell mínima de Minimo OS en Quickshell (QML), escrita desde cero.
 - `Common/Icon.qml` + `assets/icons/`: iconos de línea propios (ver `assets/icons/README.md`).
 - `Common/MSlider.qml`: sliders estilo Centro de Control. `Island/MenuButton.qml`: botones circulares.
 
-## Lanzador (Super+B)
-- `Launcher/Launcher.qml`: tarjeta tipo Spotlight; `Common/LauncherState.qml` expone el IpcHandler `launcher`
+## Lanzador (Super+Espacio)
+- `Launcher/Launcher.qml`: tarjeta tipo Spotlight con cuadrícula por pestañas (Favoritas, Frecuentes, Todas y categorías
+  según las apps instaladas). Al escribir muestra la lista de resultados. Teclado: flechas, Tab (cambia de pestaña),
+  Enter, Ctrl+D (favorita), Esc. Clic derecho en una app: agregar o quitar de favoritas.
+- `Common/apps.js`: lógica pura (categorías, uso con decaimiento de 30 días, favoritas; `tests/apps.test.js`).
+  `favoriteApps` y `appUsage` se guardan en `state.json`. Solo cuenta lo abierto desde el lanzador y la isla.
+- Tarjeta tipo Spotlight; `Common/LauncherState.qml` expone el IpcHandler `launcher`
   (`qs -p ~/Proyectos/minimo-os/minimo-shell ipc call launcher toggle`).
 - Atajo en `hypr/minimo.lua` (copiar a `~/.config/hypr/minimo.lua` y agregar `require("minimo")` al final de `hyprland.lua`).
 - `Common/Apps.qml`: búsqueda de apps compartida por la isla y el lanzador.
